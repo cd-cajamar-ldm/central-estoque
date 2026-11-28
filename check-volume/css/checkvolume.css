@@ -367,3 +367,7 @@ img[data-foto]{ cursor:zoom-in; }
 .atd-of-l{ display:flex; gap:8px; }
 .atd-of-l input[type=text]{ flex:1; min-width:0; min-height:46px; border-radius:10px; border:2px solid var(--line); padding:0 12px; font:700 16px ui-monospace,Menlo,monospace; background:var(--surface); color:var(--ink); }
 .atd-of-l input[type=number]{ width:80px; min-height:46px; border-radius:10px; border:2px solid var(--line); text-align:center; font:800 16px inherit; background:var(--surface); color:var(--ink); }
+
+/* Clique para copiar (EAN, código) */
+.cv-copia{ cursor:copy; }
+.cv-copia:hover{ color:#FE5000; text-decoration:underline dotted; }
