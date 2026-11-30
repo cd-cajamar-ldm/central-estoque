@@ -912,11 +912,14 @@ function irTransPainelSetorReport(g, classe){
   // que é HTML estático sem o JS do app, não tem como abrir o popup.
   const interativo = classe === 'rp-tela';
   const porPrefixo = new Map();
+  const ganhoPorLocal = irTransGanhoPorLocal();
   for(const l of g.locais){
     const chave = irTransChave(l);
-    if(!porPrefixo.has(chave)) porPrefixo.set(chave, {x1:chave, valor:0, qtd:0, locais:[]});
+    if(!porPrefixo.has(chave)) porPrefixo.set(chave, {x1:chave, valor:0, qtd:0, locais:[], ganhoValor:0});
     const p = porPrefixo.get(chave);
     p.valor += l.valor; p.qtd += l.qtd; p.locais.push(l);
+    const gl = ganhoPorLocal.get(l.local);
+    if(gl) p.ganhoValor += gl.valor;
   }
   const linhas = Array.from(porPrefixo.values()).sort((a,b)=>b.valor-a.valor);
   const cols = IR_TRANS_FAIXAS;
@@ -929,6 +932,7 @@ function irTransPainelSetorReport(g, classe){
   }
   const totCol = {};
   for(const p of linhas) for(const k in p.cel) totCol[k] = (totCol[k]||0) + p.cel[k];
+  const ganhoSetor = linhas.reduce((s,p)=>s+p.ganhoValor,0);
   let foraValor = 0;
   for(const f of cols) if(!irTransDentroDoPrazo(f)) foraValor += totValFaixa[f]||0;
   const foraPct = g.valor ? Math.round(foraValor/g.valor*100) : 0;
@@ -955,9 +959,11 @@ function irTransPainelSetorReport(g, classe){
       <thead>
         ${temData ? `<tr><th rowspan="2">Local</th><th rowspan="2">Descrição</th>
             <th colspan="${cols.length}">Peças paradas há — prazo de ${IR_TRANS_PRAZO_H}h</th>
-            <th rowspan="2" class="num">Valor</th></tr>
+            <th rowspan="2" class="num">Valor</th>
+            <th rowspan="2" class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>
         <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}">${irEsc(l)}</th>`).join('')}</tr>`
-          : `<tr><th>Local</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th></tr>`}
+          : `<tr><th>Local</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th>
+            <th class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>`}
       </thead>
       <tbody>${linhas.map(p=>temData ? `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
@@ -973,20 +979,24 @@ function irTransPainelSetorReport(g, classe){
             irFmtInt(p.cel[l])}<span class="rp-cel-valor">${irFmtMoney(p.celValor[l]||0)}</span></td>`;
         }).join('')}
         <td class="num valor">${irFmtMoney(p.valor)}</td>
+        <td class="num valor ${p.ganhoValor>0?'dup':''}">${p.ganhoValor>0 ? irFmtMoney(p.ganhoValor) : '—'}</td>
       </tr>` : `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
         <td class="desc">${irEsc(irTransNome(p.x1))}</td>
         <td class="num">${irFmtInt(p.qtd)}</td>
         <td class="num valor">${irFmtMoney(p.valor)}</td>
+        <td class="num valor ${p.ganhoValor>0?'dup':''}">${p.ganhoValor>0 ? irFmtMoney(p.ganhoValor) : '—'}</td>
       </tr>`).join('')}</tbody>
       <tfoot><tr>
         ${temData ? `<td colspan="2">Total ${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</td>
         ${cols.map(l=>`<td class="num">${totCol[l]
           ? `${irFmtInt(totCol[l])}<span class="rp-cel-valor">${irFmtMoney(totValFaixa[l]||0)}</span>` : '0'}</td>`).join('')}
-        <td class="num valor">${irFmtMoney(g.valor)}</td>`
+        <td class="num valor">${irFmtMoney(g.valor)}</td>
+        <td class="num valor">${ganhoSetor>0 ? irFmtMoney(ganhoSetor) : '—'}</td>`
           : `<td>Total ${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</td><td></td>
         <td class="num">${irFmtInt(g.qtd)}</td>
-        <td class="num valor">${irFmtMoney(g.valor)}</td>`}
+        <td class="num valor">${irFmtMoney(g.valor)}</td>
+        <td class="num valor">${ganhoSetor>0 ? irFmtMoney(ganhoSetor) : '—'}</td>`}
       </tr></tfoot>
     </table></div>
   </div>`;
