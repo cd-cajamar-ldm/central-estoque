@@ -739,8 +739,9 @@ function mapaLocais(){
 function ritmoDiario(){
   var D=S.D, dd=D.dias.slice(-30); if(!dd.length) return '<div class="rgx-ok">Sem RGs</div>';
   var max=Math.max.apply(null,dd.map(function(x){ return x[1]; }))||1, med=D.ritmo;
-  return '<div class="rgx-dias"><div class="rgx-dias-med" style="bottom:calc(22px + '+(med/max*100).toFixed(1)+'% * .78)"><span>média '+int(med)+'</span></div>'+dd.map(function(x){
-    return '<div class="rgx-dia"'+tip(dataBR(x[0]),int(x[1])+' RGs')+'><b>'+int(x[1])+'</b><i style="height:'+(x[1]/max*78).toFixed(1)+'%"></i><span>'+dataBR(x[0]).slice(0,5)+'</span></div>';
+  var passo=dd.length>24?3:dd.length>12?2:1, resto=(dd.length-1)%passo;
+  return '<div class="rgx-dias"><div class="rgx-dias-med" style="bottom:calc(22px + '+(med/max*100).toFixed(1)+'% * .78)"></div>'+dd.map(function(x,k){
+    return '<div class="rgx-dia"'+tip(dataBR(x[0]),int(x[1])+' RGs')+'><b>'+int(x[1])+'</b><i style="height:'+(x[1]/max*78).toFixed(1)+'%"></i><span>'+(k%passo===resto?dataBR(x[0]).slice(0,5):'')+'</span></div>';
   }).join('')+'</div>';
 }
 /* Operadores: quando a QRY0100 não traz quem criou o RG, mostra quem MOVEU os RGs (QRY0110); sem nenhum dos dois, avisa. */
@@ -864,7 +865,7 @@ function vPainel(){
     '</div>'+
     '<div class="rgx-g rgx-g-c">'+
       '<div class="panel">'+h3('Idade do estoque sem RG')+regua()+'</div>'+
-      '<div class="panel">'+h3('Ritmo diário')+ritmoDiario()+'</div>'+
+      '<div class="panel">'+h3('Ritmo diário','<div class="cmp-legend"><span><span class="dx-meta-leg" style="border-color:var(--rv-blue)"></span>média '+int(D.ritmo)+'/dia</span></div>')+ritmoDiario()+'</div>'+
       '<div class="panel">'+h3('Operadores')+ranking()+'</div>'+
     '</div>'+
     '<div class="rgx-g rgx-g-d">'+
