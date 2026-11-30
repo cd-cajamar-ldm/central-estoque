@@ -221,10 +221,9 @@ function estado(tipo, msg){
 function criaUI(){
   ui = document.createElement('div'); ui.id = 'ldmNuvemSt';
   ui.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:70;display:flex;gap:8px;align-items:center;background:#0B1230;color:#DDE3FA;border-radius:99px;padding:6px 8px 6px 12px;font:600 11px Inter,system-ui,sans-serif;box-shadow:0 8px 22px rgba(0,0,0,.35);max-width:calc(100vw - 24px)';
-  ui.innerHTML = '<span></span><button type="button" data-a="sync" style="background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:99px;padding:4px 10px;font:700 11px Inter,system-ui,sans-serif;cursor:pointer">Sincronizar</button><button type="button" data-a="sair" style="background:transparent;color:#AEB8E0;border:0;font:600 11px Inter,system-ui,sans-serif;cursor:pointer">Sair</button>';
+  ui.innerHTML = '<span></span><button type="button" data-a="sair" style="background:transparent;color:#AEB8E0;border:0;font:600 11px Inter,system-ui,sans-serif;cursor:pointer">Sair</button>';
   ui.addEventListener('click', function(e){
     var a = e.target.getAttribute && e.target.getAttribute('data-a');
-    if(a === 'sync'){ trouxeAvisado = false; sincronizar(false); }
     if(a === 'sair'){ window.ldmSupa.auth.signOut().then(function(){ location.reload(); }); }
   });
   document.body.appendChild(ui);

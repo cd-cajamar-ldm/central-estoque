@@ -1145,6 +1145,9 @@ table.rp-setor-table tfoot td .rp-cel-valor{ font-weight:700; color:#6B7280; }
 table.rp-setor-table tfoot td.valor{ text-align:right; }
 /* Célula com detalhe por item no hover — só na tela, não no e-mail estático. */
 table.rp-setor-table td.rp-cel-tip{ cursor:help; text-decoration:underline dotted #C9CDDB; text-underline-offset:3px; }
+/* Provável duplicidade: saldo parado que também teve ganho no NET do ano (QRY410) —
+   mesmo item pode ter sido contado duas vezes. Cor sempre fixa, é relatório à parte. */
+table.rp-setor-table td.valor.dup{ color:#C83812; font-weight:800; }
 
 /* Painel flutuante com o detalhe de itens de uma célula da tabela de
    transitórios (hover/foco em td.rp-cel-tip). Único elemento, reposicionado
