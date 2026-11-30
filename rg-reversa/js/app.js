@@ -1457,17 +1457,16 @@ function blocoOciosidade(){
   var itens=ser==='rg' ? itR : itM, mp=agrupaDia(itens);
   var ultimo=Array.from(mp.keys()).sort(function(a,b){ return b-a; })[0];
   var dia = S.pDia!=null ? S.pDia : (ultimo!=null ? ultimo : hoje0());
-  var h3=function(tit){ return '<div class="dx-panel-h"><h3>'+tit+'</h3></div>'; };
+  var h3=function(tit,tp){ return '<div class="dx-panel-h"><h3'+(tp?tipA(tp):'')+'>'+tit+'</h3></div>'; };
   var nome=ser==='rg'?'criação de RG':'movimentação';
   /* --- filtros (listas) --- */
-  var PRE=[['hoje','Hoje'],['ontem','Ontem'],['7d','Últimos 7 dias'],['30d','Últimos 30 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Todo o período'],['custom','De–até']];
-  var barra='<div class="rgx-pbar">'+selF('Período','pAt',PRE,S.pAt)+
-    (S.pAt==='custom'?'<label class="rgx-sel"><span>De</span><input type="date" id="pDe" value="'+isoDia(RP.de)+'"></label><label class="rgx-sel"><span>Até</span><input type="date" id="pAte" value="'+isoDia(RP.ate)+'"></label>':'')+
-    selF('Por','pGrp',[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']],g)+
+  var barra='<div class="rgx-pbar">'+
     selF('Ver','pSer',[['mov','Movimentação'],['rg','Criação de RG']],ser)+
-    selF('Parado após','pLim',[[10,'10 min'],[15,'15 min'],[30,'30 min']],S.pLim)+
-    selF('Vs','pCmp',[['ant','Dia anterior'],['media','Média do mesmo dia'],['melhor','Melhor dia']],S.pCmp)+
-    '<label class="rgx-sel"><span>Dia</span><span class="rgx-dnav"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label></div>';
+    '<label class="rgx-sel"><span>Dia</span><span class="rgx-dnav"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label>'+
+    '<details class="rgx-gear"><summary title="Ajustes: parado após e comparação">⚙</summary><div class="rgx-gear-box">'+
+      '<label>Parado após<select data-f="pLim">'+opcoes([[10,'10 minutos'],[15,'15 minutos'],[30,'30 minutos']],S.pLim)+'</select></label>'+
+      '<label>Comparar com<select data-f="pCmp">'+opcoes([['ant','Dia anterior'],['media','Média do mesmo dia da semana'],['melhor','Melhor dia']],S.pCmp)+'</select></label>'+
+    '</div></details></div>';
   /* --- fim dos dados (horas depois do último registro não contam como paradas) --- */
   var ate=1440, agora=new Date();
   if(dia===hoje0()) ate=Math.min(ate,agora.getHours()*60+agora.getMinutes());
@@ -1486,20 +1485,20 @@ function blocoOciosidade(){
     var P=calculaPausas(E,ate,S.pLim), A=analiseDia(mp,dia,null);
     var mesmosP=A.mesmos.map(function(x){ var Ex=eventosDia(ser,x.d); return calculaPausas(Ex,1440,S.pLim); }), mediaN=mesmosP.length?mesmosP.reduce(function(t,x){ return t+x.pausas.length; },0)/mesmosP.length:null;
     var maior=P.pausas.slice().sort(function(a,b){ return b.min-a.min; })[0]||null;
-    var dltTxt=function(v,b,rot){ return b?'<span class="rgx-dl '+(v>=b?'up':'dn')+'">'+(v>=b?'▲ ':'▼ ')+pct(Math.abs(v-b),b,0)+' '+(v>=b?'acima':'abaixo')+' · '+esc(rot)+' ('+int(b)+')</span>':'sem base de comparação'; };
+    var dlt=function(v,b){ return b?'<span class="rgx-dl '+(v>=b?'up':'dn')+'">'+(v>=b?'▲ ':'▼ ')+pct(Math.abs(v-b),b,0)+' vs '+(S.pCmp==='ant'?'dia anterior':S.pCmp==='melhor'?'melhor dia':'média')+'</span>':'sem comparação'; };
     var tiles='<div class="rv-faixa">'+
-      tile('Tempo parado', P.pausas.length?fmtMin(P.parado):'0 min', 'de '+fmtMin(P.consid)+' de horário · '+pct(P.parado,P.consid,0), P.parado?'bad':'good')+
-      tile('Maior pausa', maior?fmtMin(maior.min):'—', maior?'das '+hm(maior.ini)+' às '+hm(maior.fim):'nenhuma pausa', maior&&maior.min>=30?'bad':'')+
-      tile('Pausas'+(E.modo==='min'?' acima de '+S.pLim+' min':' (por hora)'), int(P.pausas.length), mediaN!=null?'média de '+DIAS_SEM[new Date(dia).getDay()]+'s: '+(Math.round(mediaN*10)/10).toLocaleString('pt-BR'):'sem base', P.pausas.length?'blue':'good')+
-      tile('Tempo produzindo', fmtMin(P.prod), pct(P.prod,P.consid,0)+' do horário', 'good')+
-      tile(ser==='rg'?'RGs criados':'Movimentações', int(A.cur.n), '', '')+
-      '</div><div style="margin:6px 0 0">'+dltTxt(A.cur.n,A.base,A.baseRot)+'</div>';
-    var lista=P.pausas.length ? '<div class="rgx-tb-wrap" style="margin-top:12px"><table class="rgx-tb"><thead><tr><th>De</th><th>Até</th><th class="rgx-num">Parado</th><th>Momento</th></tr></thead><tbody>'+
-      P.pausas.map(function(x){ return '<tr><td>'+hm(x.ini)+'</td><td>'+hm(x.fim)+'</td><td class="rgx-num" style="font-weight:800;color:'+(x.min>=30?VERMELHO:LARANJA)+'">'+fmtMin(x.min)+'</td><td>'+(x.ini<=480?'abertura':x.ini<720?'manhã':x.ini<=840?'volta do almoço':'tarde')+'</td></tr>'; }).join('')+'</tbody></table></div>' : '<div class="rgx-ok" style="margin-top:12px">Nenhuma pausa acima do limite</div>';
-    var aviso=E.modo==='hora' ? '<div class="rv-aviso" style="margin-top:10px"><strong>Só por hora:</strong> a QRY0100 traz o minuto igual à hora, então a criação não pode ser medida em minutos. A movimentação é em minutos exatos.</div>' : '';
-    corpo=tiles+svgTempo(E,P,ate)+aviso+lista+'<div class="rgx-mt-nota">Horário de trabalho 8h–12h e 14h–18h; o almoço não conta como parado.'+(ate<1080?' Dados até '+hm(Math.min(ate,1080))+': depois disso não conta como parado.':'')+'</div>';
+      tile('Tempo parado', P.pausas.length?fmtMin(P.parado):'0 min', pct(P.parado,P.consid,0)+' do horário', P.parado?'bad':'good', 'de '+fmtMin(P.consid)+' de horário de trabalho (8h–12h e 14h–18h; o almoço não conta)')+
+      tile('Maior pausa', maior?fmtMin(maior.min):'—', maior?hm(maior.ini)+' às '+hm(maior.fim):'nenhuma', maior&&maior.min>=30?'bad':'')+
+      tile('Pausas', int(P.pausas.length), mediaN!=null?'média '+(Math.round(mediaN*10)/10).toLocaleString('pt-BR'):'', P.pausas.length?'blue':'good', E.modo==='min'?'Paradas acima de '+S.pLim+' minutos':'Horas sem registro')+
+      tile('Produzindo', fmtMin(P.prod), pct(P.prod,P.consid,0)+' do horário', 'good')+
+      tile(ser==='rg'?'RGs criados':'Movimentações', int(A.cur.n), dlt(A.cur.n,A.base), '', A.base?'Referência: '+A.baseRot+' ('+int(A.base)+')':'')+
+      '</div>';
+    var lista=P.pausas.length ? '<div class="rgx-tb-wrap" style="margin-top:12px"><table class="rgx-tb"><thead><tr><th>De</th><th>Até</th><th class="rgx-num">Parado</th></tr></thead><tbody>'+
+      P.pausas.map(function(x){ return '<tr><td>'+hm(x.ini)+'</td><td>'+hm(x.fim)+'</td><td class="rgx-num" style="font-weight:800;color:'+(x.min>=30?VERMELHO:LARANJA)+'">'+fmtMin(x.min)+'</td></tr>'; }).join('')+'</tbody></table></div>' : '<div class="rgx-ok" style="margin-top:12px">Nenhuma pausa acima do limite</div>';
+    var aviso=E.modo==='hora' ? '<div class="rv-aviso" style="margin-top:10px"><strong>Só por hora:</strong> a QRY0100 não traz o minuto certo.</div>' : '';
+    corpo=tiles+svgTempo(E,P,ate)+aviso+lista;
   }
-  var diaHtml='<div class="panel" style="margin-top:14px">'+h3('Tempo parado · '+nome+' · '+DIAS_SEM[new Date(dia).getDay()]+', '+dataBR(dia))+corpo+'</div>';
+  var diaHtml='<div class="panel" style="margin-top:14px">'+h3('Tempo parado · '+DIAS_SEM[new Date(dia).getDay()].slice(0,3)+' '+dm(dia),'Horário de trabalho 8h–12h e 14h–18h; o almoço não conta.'+(ate<1080?'\nDados até '+hm(Math.min(ate,1080))+': depois disso não conta como parado.':''))+corpo+'</div>';
   /* --- tendência no período: últimos 7 --- */
   var tend=function(its,rot){
     var sr=seriePorGrupo(its,RP,g), tot=sr.reduce(function(t,x){ return t+x.n; },0);
@@ -1509,15 +1508,14 @@ function blocoOciosidade(){
   };
   var TR=tend(itR,'RGs criados'), TM=tend(itM,'Movimentações');
   var tl=function(rot,T){ return tile(rot, int(T.tot), RP.rot, '')+tile(rot+' vs período anterior', T.ant?((T.tot>=T.ant?'▲ ':'▼ ')+pct(Math.abs(T.tot-T.ant),T.ant,0)):'—', T.ant!=null?'antes: '+int(T.ant):'sem período anterior', T.ant?(T.tot>=T.ant?'good':'bad'):''); };
-  var tilesTend='<div class="rv-faixa" style="margin-top:14px">'+tl('RGs criados',TR)+tl('Movimentações',TM)+'</div>';
-  var tendHtml=tilesTend+'<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('RGs criados por '+grupoNome(g)+' · últimos 7')+(TR.sr.length?TR.graf:'<div class="rgx-ok">Sem RGs no período</div>')+'</div><div class="panel">'+h3('Movimentações por '+grupoNome(g)+' · últimos 7')+(TM.sr.length?TM.graf:'<div class="rgx-ok">Sem movimentações no período</div>')+'</div></div>';
-  var calor='<div class="panel" style="margin-top:14px">'+h3('Mapa de calor · horas × dias · '+nome)+(semHora?'<div class="rv-aviso"><strong>Hora do RG:</strong> importe a QRY0100 de novo para ver a criação por hora.</div>':pCalor(mp,ser))+'</div>';
+  var tendHtml='<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('RGs criados · 7 dias')+(TR.sr.length?TR.graf:'<div class="rgx-ok">Sem RGs no período</div>')+'</div><div class="panel">'+h3('Movimentações · 7 dias')+(TM.sr.length?TM.graf:'<div class="rgx-ok">Sem movimentações no período</div>')+'</div></div>';
+  var calor='<div class="panel" style="margin-top:14px">'+h3('Mapa de calor · horas × dias')+(semHora?'<div class="rv-aviso"><strong>Hora do RG:</strong> importe a QRY0100 de novo para ver a criação por hora.</div>':pCalor(mp,ser))+'</div>';
   return { barra:barra, corpo:diaHtml+tendHtml+calor };
 }
 
 function heroProd(barra,R){
   return '<div class="rv-hero rgx-hero-p"><div class="rv-hero-in"><div class="rv-marca"><img src="brand/Logo_LDM_icon.png" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
-    '<div class="rv-hero-row"><div><h2>Produtividade da equipe</h2><span class="rgx-sub">Tempo parado, ritmo de criação de RG e de movimentação · dados até '+dataHoraBR(R.ultima)+'</span></div></div>'+barra+'</div></div>';
+    '<div class="rv-hero-row"><div><h2>Produtividade da equipe</h2><span class="rgx-sub">Dados até '+dataHoraBR(R.ultima)+'</span></div></div>'+barra+'</div></div>';
 }
 function vProd(){
   if(!S.mov.length) return '<div class="panel rgx-vazio"><div class="rgx-vazio-ic">🔀</div><h3>'+(leitura()?'Ainda não há movimentações importadas':'Falta importar a QRY0110')+'</h3><button class="btn btn-orange so-editor" data-act="tab" data-tab="importacao">Importar relatórios</button></div>';
@@ -1525,16 +1523,16 @@ function vProd(){
   if(S.colMov==null && !S.colBusy) setTimeout(carregaColetor,0);
   var R=produtividade(), C=confereColetor(R);
   S._filaAtual=R.fila;
-  var h3=function(tit,extra){ return '<div class="dx-panel-h"><h3>'+tit+'</h3>'+(extra||'')+'</div>'; };
+  var h3=function(tit,extra,tp){ return '<div class="dx-panel-h"><h3'+(tp?tipA(tp):'')+'>'+tit+'</h3>'+(extra||'')+'</div>'; };
   var tiles='<div class="rv-faixa">'+
     tile('Movimentações', int(R.n), rotPer(), '')+
-    tile('Média por dia', int(R.media), int(R.nDias)+' dias com movimento', '')+
-    tile('RGs por hora', int(R.porHora), 'só horas bipando', '')+
+    tile('Média por dia', int(R.media), int(R.nDias)+' dias', '')+
+    tile('RGs por hora', int(R.porHora), '', '', 'Só conta as horas em que houve bipagem')+
     tile('Na fila da triagem', int(R.fila), R.filaMax!=null?'mais antigo '+int(R.filaMax)+' d':'sem fila', R.fila?'blue':'good')+
-    tile('Até armazenar', R.leadMed!=null?int(R.leadMed)+' d':'—', 'mediana desde a criação do RG', '')+
-    (S.D.vu ? tile('Valor movimentado', reaisC(R.valor), 'custo dos RGs movidos', '')+
+    tile('Até armazenar', R.leadMed!=null?int(R.leadMed)+' d':'—', 'mediana', '', 'Tempo entre criar o RG e armazená-lo')+
+    (S.D.vu ? tile('Valor movimentado', reaisC(R.valor), '', '', 'Custo dos RGs movidos')+
     '' : '')+
-    tile('Retrabalho', pct(R.fora.length,R.n), int(R.fora.length)+' mov. fora da triagem', R.fora.length?'bad':'good')+
+    tile('Retrabalho', pct(R.fora.length,R.n), int(R.fora.length)+' mov.', R.fora.length?'bad':'good', 'Movimentações de RG que já estava armazenado')+
     '</div>';
   var rank=tabela('pRank',[
     {k:'op',rot:'Operador',fmt:function(r){ return '<b>'+esc(operNome(r.op))+'</b>'; },val:function(r){ return operNome(r.op); }},
@@ -1546,13 +1544,12 @@ function vProd(){
   ].concat(S.D.vu?[{k:'valor',rot:'Valor movimentado',num:true,fmt:function(r){ return reaisC(r.valor); }}]:[]),R.ops);
   var filaTxt=['até 1 d','2–3 d','4–7 d','+ de 7 d'], filaCor=['#1F8A52','#E0A100','#FE5000','#C83812'];
   var filaMax=Math.max.apply(null,R.filaIdade)||1;
-  var fila='<div class="rgx-fl">'+R.filaIdade.map(function(v,i){ return '<div class="rgx-fl-c"'+tip(filaTxt[i],int(v)+' RGs esperando')+'><b>'+int(v)+'</b><div class="rgx-fl-b"><i style="height:'+(v/filaMax*100).toFixed(1)+'%;background:'+filaCor[i]+'"></i></div><span>'+filaTxt[i]+'</span></div>'; }).join('')+'</div>'+
-    '<div class="rgx-mt-nota">RGs criados que ainda estão em '+esc(R.triDesc||'triagem')+' · idade desde a criação do RG</div>';
+  var fila='<div class="rgx-fl">'+R.filaIdade.map(function(v,i){ return '<div class="rgx-fl-c"'+tip(filaTxt[i],int(v)+' RGs esperando')+'><b>'+int(v)+'</b><div class="rgx-fl-b"><i style="height:'+(v/filaMax*100).toFixed(1)+'%;background:'+filaCor[i]+'"></i></div><span>'+filaTxt[i]+'</span></div>'; }).join('')+'</div>';
   var leadTxt=['mesmo dia','1 dia','2 dias','3–5 dias','+ de 5 d'], leadMax=Math.max.apply(null,R.leadDist)||1;
-  var lead=R.lead.length ? '<div class="rgx-fl">'+R.leadDist.map(function(v,i){ return '<div class="rgx-fl-c"'+tip(leadTxt[i],int(v)+' RGs')+'><b>'+int(v)+'</b><div class="rgx-fl-b"><i style="height:'+(v/leadMax*100).toFixed(1)+'%;background:'+(i<3?'#1F8A52':i===3?'#E0A100':'#C83812')+'"></i></div><span>'+leadTxt[i]+'</span></div>'; }).join('')+'</div><div class="rgx-mt-nota">Tempo entre criar o RG e armazená-lo · '+int(R.lead.length)+' RGs</div>' : '<div class="rgx-ok">Sem RGs da QRY0100 nas movimentações</div>';
+  var lead=R.lead.length ? '<div class="rgx-fl">'+R.leadDist.map(function(v,i){ return '<div class="rgx-fl-c"'+tip(leadTxt[i],int(v)+' RGs')+'><b>'+int(v)+'</b><div class="rgx-fl-b"><i style="height:'+(v/leadMax*100).toFixed(1)+'%;background:'+(i<3?'#1F8A52':i===3?'#E0A100':'#C83812')+'"></i></div><span>'+leadTxt[i]+'</span></div>'; }).join('')+'</div>' : '<div class="rgx-ok">Sem RGs da QRY0100 nas movimentações</div>';
   var retr='<div class="rgx-mk" style="margin:0 0 12px"><span>RGs movidos mais de 1 vez<b>'+int(R.rgsRepet)+'</b></span><span>de '+int(R.rgsDist)+' RGs<b>'+pct(R.rgsRepet,R.rgsDist)+'</b></span><span>mov. fora da triagem<b>'+int(R.fora.length)+'</b></span></div>'+
     (R.rtOps.length ? hbars(R.rtOps.slice(0,6).map(function(o){ return { l:operNome(o.op), v:o.rt, txt:int(o.rt)+' · '+pct(o.rt,o.n,0), t:operNome(o.op)+'\n'+int(o.rt)+' de '+int(o.n)+' movimentações foram de RG já armazenado', cor:'linear-gradient(90deg,#C83812,#FE8A5C)' }; })) : '<div class="rgx-ok">Nenhum retrabalho no período</div>')+
-    (R.rtOrig.length ? '<div class="rgx-mt-nota" style="margin-top:10px">Mais saem de: '+R.rtOrig.slice(0,4).map(function(x){ return esc(x[0])+' ('+int(x[1])+')'; }).join(' · ')+'</div>' : '');
+    '';
   var dest=hbars(R.destinos.slice(0,10).map(function(o){ return { l:o.l, v:o.n, txt:int(o.n)+' · '+pct(o.n,R.n,0), t:o.l+'\n'+int(o.n)+' RGs recebidos ('+pct(o.n,R.n)+')' }; }),{cor:'linear-gradient(90deg,#001A72,#4A63C8)'});
   var conf;
   if(S.colErro) conf='<div class="rv-aviso"><strong>Erro:</strong> '+esc(S.colErro)+'</div>';
@@ -1568,15 +1565,15 @@ function vProd(){
         {k:'ts',rot:'Bipado em',num:true,fmt:function(r){ return dataHoraBR(r.ts); }},
         {k:'h',rot:'Parado há',num:true,fmt:function(r){ return r.h<48?int(r.h)+' h':int(r.h/24)+' d'; }}
       ],C.pend) : '<div class="rgx-ok">Tudo o que foi bipado já aparece na QRY0110</div>')+
-      '<div class="rgx-mt-nota">Só conta bipagem anterior ao último movimento importado ('+dataHoraBR(R.ultima)+'). Importe a QRY0110 de novo para conferir as mais novas.</div>';
+      '';
   }
   var B=blocoOciosidade();
   return heroProd(B.barra,R)+'<div class="rv-body rgx-body rgx-body-p">'+B.corpo+tiles+
     '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Movimentações por dia')+pBarrasDia(R)+'</div><div class="panel">'+h3('Horário de pico')+pBarrasHora(R)+'</div></div>'+
     '<div class="panel" style="margin-top:14px">'+h3('Ranking da equipe')+rank+'</div>'+
-    '<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('Fila da triagem')+fila+'</div><div class="panel">'+h3('Do RG criado até armazenado')+lead+'</div></div>'+
-    '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Retrabalho')+retr+'</div><div class="panel">'+h3('Locais mais movimentados')+dest+'</div></div>'+
-    '<div class="panel" style="margin-top:14px">'+h3('Conferência com o coletor')+conf+'</div></div>';
+    '<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('Fila da triagem',null,'RGs criados que ainda estão em '+(R.triDesc||'triagem')+' · idade desde a criação do RG')+fila+'</div><div class="panel">'+h3('Do RG criado até armazenado',null,'Tempo entre criar o RG e armazená-lo · '+int(R.lead.length)+' RGs')+lead+'</div></div>'+
+    '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Retrabalho',null,R.rtOrig.length?'Mais saem de: '+R.rtOrig.slice(0,4).map(function(x){ return x[0]+' ('+int(x[1])+')'; }).join(' · '):'')+retr+'</div><div class="panel">'+h3('Locais mais movimentados')+dest+'</div></div>'+
+    '<div class="panel" style="margin-top:14px">'+h3('Conferência com o coletor',null,'Só conta bipagem anterior ao último movimento importado ('+dataHoraBR(R.ultima)+'). Importe a QRY0110 de novo para conferir as mais novas.')+conf+'</div></div>';
 }
 
 /* ---------- painel lateral do local ---------- */
