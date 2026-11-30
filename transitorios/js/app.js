@@ -1577,7 +1577,11 @@ function irRenderBasesAvulsas(){
    Quem só visualiza não importa nada. */
 const IR_ALMOX = [
   {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
-  {id:'QRY0160', set:f=>{ IR.est160File = f; }, proc:()=>irProcessar160(), data:()=>IR.est390Meta && IR.est390Meta.fonte==='160' && IR.est390Meta.importadoEm},
+  // forcar: reprocessa o MESMO arquivo (mesma data de modificação) uma vez, mesmo
+  // sem novidade no Almoxarifado — usado quando o processamento ganhou um dado que
+  // só existe reprocessando o arquivo (ex.: o item por dia, pra abrir o detalhe no
+  // hover da tabela). Sobe o número aqui de novo só se isso se repetir no futuro.
+  {id:'QRY0160', set:f=>{ IR.est160File = f; }, proc:()=>irProcessar160(), data:()=>IR.est390Meta && IR.est390Meta.fonte==='160' && IR.est390Meta.importadoEm, forcar:1},
   {id:'QRY410', set:f=>{ IR.net410File = f; }, proc:()=>irProcessar410(), data:()=>IR.net410Data && IR.net410Data.processedAt}
 ];
 async function irAutoAlmox(manual){
@@ -1601,11 +1605,13 @@ async function irAutoAlmox(manual){
       }catch(e){}
       if(!a) continue;
       const jaTem = Math.max(usados[b.id]||0, Date.parse(b.data()||'')||0);
-      if(!(a.modificado > jaTem)) continue;
+      const precisaForcar = b.forcar && b.forcar > (usados[b.id+':forcar']||0);
+      if(!(a.modificado > jaTem) && !precisaForcar) continue;
       b.set(new File([a.blob], a.nome, {lastModified:a.modificado}));
       const ok = await b.proc();
       /* grava mesmo se falhou: não tenta o mesmo arquivo de novo até chegar um mais novo */
       usados[b.id] = a.modificado;
+      if(b.forcar) usados[b.id+':forcar'] = b.forcar;
       await irSetConfig('transitorio-almox', usados);
       if(ok) feitos++;
     }
