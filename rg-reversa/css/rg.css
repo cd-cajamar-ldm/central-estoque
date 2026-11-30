@@ -517,3 +517,17 @@ button.rv-tile-btn:hover{ background:var(--surface2); }
 .rgx-dnav{ display:flex; flex-direction:row; gap:4px; align-items:center; }
 .rgx-dnav .pl{ padding:6px 10px; }
 .rgx-tl{ width:100%; height:auto; display:block; margin-top:14px; }
+
+/* Produtividade: topo igual ao do Inventário (azul LDM com a linha laranja) e filtros compactos dentro dele */
+.rv-hero.rgx-hero-p{ padding-bottom:64px; }
+.rv-hero.rgx-hero-p .rv-hero-in{ gap:18px; }
+.rv-hero.rgx-hero-p h2{ font-size:28px; }
+.rgx-body-p{ margin-top:-34px; }
+.rgx-hero-p .rgx-pbar{ display:flex; flex-direction:row; flex-wrap:wrap; gap:8px; align-items:center; margin:0; }
+.rgx-hero-p .rgx-sel{ display:inline-flex; flex-direction:row; align-items:center; gap:4px; font-size:11.5px; font-weight:600; text-transform:none; letter-spacing:0; color:rgba(255,255,255,.62); background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.18); border-radius:999px; padding:3px 6px 3px 12px; }
+.rgx-hero-p .rgx-sel select,.rgx-hero-p .rgx-sel input[type=date]{ background:transparent; border:0; color:#fff; font:700 12px 'Inter',sans-serif; padding:3px 2px; min-width:0; width:auto; cursor:pointer; outline:none; color-scheme:dark; text-transform:none; letter-spacing:0; }
+.rgx-hero-p .rgx-sel select option{ color:#14183A; background:#fff; }
+.rgx-hero-p .rgx-sel:hover{ border-color:rgba(255,255,255,.4); }
+.rgx-hero-p .rgx-dnav{ gap:0; }
+.rgx-hero-p .rgx-dnav .pl{ background:transparent; border:0; color:#fff; padding:2px 6px; font-size:11px; }
+.rgx-hero-p .rgx-dnav .pl:hover{ color:var(--orange); }
