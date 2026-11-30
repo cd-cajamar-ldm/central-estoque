@@ -191,6 +191,25 @@ function irCaAbrirItem(item){
 }
 function irCaFecharItem(){ const el = document.getElementById('caDrawer'); if(el){ el.classList.remove('on'); el.innerHTML = ''; } }
 
+/* Até que dia a QRY410 desta tela vai, e o estado da pasta conectada. A 410 entra
+   sozinha pela pasta, mas só quando o navegador está com a pasta liberada (o Chrome
+   pede de novo depois de fechado) e o arquivo da pasta foi atualizado. Sem isto,
+   uma base parada em dias anteriores passava por número errado sem aviso. */
+function irCaBaseAviso(d){
+  let ult = ''; for(const l of (d.linhasLogica||[])){ const dt = String(l.dtMov||'').slice(0,10); if(dt>ult) ult = dt; }
+  const hoje = new Date(); const ontem = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()-1);
+  const p2 = n=>String(n).padStart(2,'0');
+  const ontemIso = ontem.getFullYear()+'-'+p2(ontem.getMonth()+1)+'-'+p2(ontem.getDate());
+  const atrasada = ult && ult < ontemIso;
+  let acao = '';
+  if(typeof IR_PASTA_SUPORTA!=='undefined' && IR_PASTA_SUPORTA && IR.pastaHandle){
+    if(IR.pastaPerm && IR.pastaPerm!=='granted') acao = `<button type="button" class="ca-base-bt" onclick="irPastaReautorizar()">Liberar pasta e atualizar</button>`;
+    else if(typeof irPastaNovo==='function' && irPastaNovo('410')) acao = `<button type="button" class="ca-base-bt" onclick="irPastaAtualizar()">Atualizar 410 da pasta</button>`;
+    else if(atrasada) acao = `<span class="ca-base-obs">o arquivo da pasta também vai só até essa data</span>`;
+  }
+  return ult ? `<span class="ca-base-row"><span class="ca-base ${atrasada?'atrasada':''}">Base até ${ult.slice(8,10)}/${ult.slice(5,7)}</span>${acao}</span>` : '';
+}
+
 /* ---------- tela ---------- */
 function irRenderCentralAjustes(){
   const anos = IR.net410Anos||[];
@@ -246,7 +265,7 @@ function irRenderCentralAjustes(){
   const cab = `<section class="dx-hero ca-hero"><div class="dx-hero-in">
       <div class="dx-marca"><span class="brand-logo dx-logo" aria-hidden="true"><img src="brand/Logo_LDM_icon.png" alt=""></span><div class="dx-marca-txt"><b>Oficina LDM</b><span>Inventário · CD Cajamar</span></div></div>
       <div class="dx-hero-row">
-        <div class="dx-hero-tit"><h2>Central de Ajustes</h2><span class="dx-tag">Net ${d.ano} · ${lbl}</span></div>
+        <div class="dx-hero-tit"><h2>Central de Ajustes</h2><span class="dx-tag">Net ${d.ano} · ${lbl}</span>${irCaBaseAviso(d)}</div>
       </div>
       <div class="ca-esc"><button type="button" class="${!S.meses.length?'on':''}" onclick="irCaSetMes('')">Ano<small>${irCaK(netAno)}</small></button>${meses.map(m=>`<button type="button" class="${S.meses.includes(m)?'on':''}" onclick="irCaSetMes('${m}')">${rotMes(m)}<small>${irCaK(porMes.get(m)||0)}</small></button>`).join('')}</div>
       ${chips?`<div class="ca-chips">${chips}</div>`:''}

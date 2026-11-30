@@ -2393,3 +2393,10 @@ th.th-ord:hover{ filter:brightness(1.12); }
 .rt-nao{ background:rgba(0,26,114,.10); color:#001A72; }
 .rt-sem{ background:rgba(120,130,150,.14); color:var(--ink-soft); }
 table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--orange); }
+
+/* Net: até que dia vai a QRY410 */
+.ca-base-row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; align-self:flex-start; margin-top:4px; }
+.ca-base{ display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.3); }
+.ca-base.atrasada{ background:#FE5000; border-color:#FE5000; }
+.ca-base-bt{ font:inherit; font-size:12px; font-weight:700; padding:3px 12px; border-radius:999px; border:1px solid #fff; background:#fff; color:#001A72; cursor:pointer; }
+.ca-base-obs{ font-size:11.5px; color:#D5DBF5; }
