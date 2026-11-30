@@ -1385,18 +1385,22 @@ var AZUL='#001A72', LARANJA='#FE5000', VERMELHO='#C83812', CINZA='#E8EBF3';
 var SEGS=[[480,720],[840,1080]]; /* 8h–12h e 14h–18h, em minutos */
 function fmtMin(m){ m=Math.round(m); if(m<60) return m+' min'; var h=Math.floor(m/60), r=m%60; return h+' h'+(r?' '+d2(r)+' min':''); }
 function hm(m){ m=Math.round(m); return d2(Math.floor(m/60))+':'+d2(m%60); }
-/* o minuto da QRY0100 só vale se a maioria dos RGs tem minuto diferente da hora (o arquivo antigo repetia a hora no minuto) */
-function minutoOk(){
-  var tot=0, dif=0; S.rgs.forEach(function(r){ if(r.h!=null && r.mi!=null){ tot++; if(r.mi!==r.h) dif++; } });
-  return tot>=20 && dif/tot>0.5;
+/* o minuto da QRY0100 vale se, no dia analisado, a maioria dos RGs tem minuto diferente da hora (o arquivo antigo repetia a hora no minuto) */
+function minutoDia(rs){
+  if(!rs.length) return { ok:false, motivo:'reimporte' };
+  var com=rs.filter(function(r){ return r.mi!=null; });
+  if(com.length<rs.length) return { ok:false, motivo:'reimporte' };   /* RGs importados antes de a versão guardar o minuto */
+  var dif=com.filter(function(r){ return r.mi!==r.h; }).length;
+  return (com.length>=3 ? dif/com.length>0.5 : dif>0) ? { ok:true } : { ok:false, motivo:'copia' };
 }
 /* eventos do dia: minutos desde 00:00 (movimentação) ou, na criação, minutos (se o arquivo tem o minuto) ou só as horas */
 function eventosDia(ser,dia){
   if(ser==='mov') return { modo:'min', ev:S.mov.filter(function(m){ return soDia(m.t)===dia; }).map(function(m){ var d=new Date(m.t); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }).sort(function(x,y){ return x-y; }) };
   var rs=S.D.rgs.filter(function(r){ return r.dt===dia && r.h!=null; });
-  if(minutoOk()) return { modo:'min', ev:rs.map(function(r){ return r.h*60+(r.mi||0); }).sort(function(x,y){ return x-y; }) };
+  var mo=minutoDia(rs);
+  if(mo.ok) return { modo:'min', ev:rs.map(function(r){ return r.h*60+r.mi; }).sort(function(x,y){ return x-y; }) };
   var hr=new Array(24).fill(0); rs.forEach(function(r){ hr[r.h]++; });
-  return { modo:'hora', hr:hr, ev:[] };
+  return { modo:'hora', hr:hr, ev:[], motivo:mo.motivo };
 }
 function pausasMin(ev,ate,lim){
   var pausas=[], consid=0;
@@ -1495,7 +1499,7 @@ function blocoOciosidade(){
       '</div>';
     var lista=P.pausas.length ? '<div class="rgx-tb-wrap" style="margin-top:12px"><table class="rgx-tb"><thead><tr><th>De</th><th>Até</th><th class="rgx-num">Parado</th></tr></thead><tbody>'+
       P.pausas.map(function(x){ return '<tr><td>'+hm(x.ini)+'</td><td>'+hm(x.fim)+'</td><td class="rgx-num" style="font-weight:800;color:'+(x.min>=30?VERMELHO:LARANJA)+'">'+fmtMin(x.min)+'</td></tr>'; }).join('')+'</tbody></table></div>' : '<div class="rgx-ok" style="margin-top:12px">Nenhuma pausa acima do limite</div>';
-    var aviso=E.modo==='hora' ? '<div class="rv-aviso" style="margin-top:10px"><strong>Só por hora:</strong> a QRY0100 não traz o minuto certo.</div>' : '';
+    var aviso=E.modo==='hora' ? '<div class="rv-aviso" style="margin-top:10px"><strong>Só por hora:</strong> '+(E.motivo==='copia'?'neste dia a QRY0100 traz o minuto igual à hora.':'importe a QRY0100 de novo para ver os minutos.')+'</div>' : '';
     corpo=tiles+svgTempo(E,P,ate)+aviso+lista;
   }
   var diaHtml='<div class="panel" style="margin-top:14px">'+h3('Tempo parado · '+DIAS_SEM[new Date(dia).getDay()].slice(0,3)+' '+dm(dia),'Horário de trabalho 8h–12h e 14h–18h; o almoço não conta.'+(ate<1080?'\nDados até '+hm(Math.min(ate,1080))+': depois disso não conta como parado.':''))+corpo+'</div>';
