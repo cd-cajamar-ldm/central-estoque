@@ -1134,7 +1134,11 @@ table.rp-setor-table td.desc{ color:#6B7280; white-space:nowrap; }
 table.rp-setor-table td.num{ text-align:center; font-variant-numeric:tabular-nums; }
 table.rp-setor-table td.num.atraso{ color:#C83812; font-weight:800; }
 table.rp-setor-table td.valor{ text-align:right; font-weight:700; white-space:nowrap; }
+/* Peças em cima (negrito), valor em baixo (menor, discreto) — modelo aprovado
+   pra tirar a dúvida de "isso é peça ou é dinheiro" nas células do dia. */
+table.rp-setor-table td.num .rp-cel-valor{ display:block; font-size:9.5px; font-weight:500; color:#8A6A55; }
 table.rp-setor-table tfoot td{ padding:8px 10px; font-weight:800; background:#F4F5F7; font-variant-numeric:tabular-nums; }
+table.rp-setor-table tfoot td .rp-cel-valor{ font-weight:700; color:#6B7280; }
 table.rp-setor-table tfoot td.valor{ text-align:right; }
 
 /* ============================================================
