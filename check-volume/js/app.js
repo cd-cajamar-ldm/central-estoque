@@ -6,7 +6,7 @@
    O andamento da conferência de cada entrega fica neste navegador
    (localStorage) — é rascunho de quem está bipando.
    ============================================================ */
-const CV_VERSAO = 34; // subir a cada alteração (aparece no rodapé do menu; trocar também o ?v= no index.html e o CACHE_VERSION do sw.js)
+const CV_VERSAO = 35; // subir a cada alteração (aparece no rodapé do menu; trocar também o ?v= no index.html e o CACHE_VERSION do sw.js)
 const CV_TAB = 'app_dados', CV_APP = 'checkvolume';
 const CV_TITULOS = {
   conferir: ['Conferir entrega', 'Informe a entrega e bipe os EANs das peças.'],
@@ -866,8 +866,8 @@ async function cvCExcluir(id){
    a quantidade. Para cada uma, a QRY0180 mostra as entregas que têm esse item, filtradas pelo
    status da entrega (EVENTO_NOME; começa em FIM DE PICKING). Entrega com falta registrada
    desse item e entrega que tem VÁRIAS peças da lista em aberto sobem para o topo. */
-const SOLTO_ST = ['Aberto', 'Vinculado', 'Devolvido ao endereço', 'Outro'];
-const SOLTO_COR = {'Aberto': '#F59E0B', 'Vinculado': '#1F8A52', 'Devolvido ao endereço': '#0E7490', 'Outro': '#6B7280'};
+const SOLTO_ST = ['Aberto', 'Localizado', 'Vinculado', 'Devolvido ao endereço', 'Outro'];
+const SOLTO_COR = {'Aberto': '#F59E0B', 'Localizado': '#7C3AED', 'Vinculado': '#1F8A52', 'Devolvido ao endereço': '#0E7490', 'Outro': '#6B7280'};
 CV.sf = {st: 'Aberto', busca: '', ev: null};
 CV.sAberto = new Set();
 function soltoEvs(){
@@ -922,6 +922,11 @@ async function cvSSet(id, campos){
   catch(e){ toast((e && e.message) || String(e), true); }
   renderView();
 }
+function cvSLiquidar(id){
+  const x = (CV.solto || []).find(y => y.id === id); if (!x) return;
+  if (!confirm('Liquidar a sobra de ' + (x.item || x.ean) + ' (' + fInt(x.q) + ' un.)?\nEla sai da lista de abertos como "Localizado".')) return;
+  cvSSet(id, {st: 'Localizado', loc: new Date().toISOString()});
+}
 function cvSSt(id, st){ cvSSet(id, st === 'Vinculado' ? {st} : {st, ent: st === 'Aberto' ? '' : ((CV.solto.find(x => x.id === id) || {}).ent || '')}); }
 function cvSVincular(id, ent){ cvSSet(id, {st: 'Vinculado', ent}); toast('Peça vinculada à entrega ' + ent + '.'); }
 function cvSObs(id){ const x = (CV.solto || []).find(s => s.id === id); if(!x) return; const v = prompt('Observação:', x.obs || ''); if(v === null) return; cvSSet(id, {obs: v.trim()}); }
@@ -963,7 +968,7 @@ function viewSoltos(){
         '<td>' + (x.item ? (cands.length ? top : '<span class="field-hint">nenhuma nesse status</span>') : '<span class="field-hint">EAN sem cadastro</span>') + '</td>' +
         '<td>' + stSel + '</td><td class="cv-mono">' + esc(x.ent || '') + '</td>' +
         '<td>' + fData((x.ts || '').slice(0, 10)) + ' ' + new Date(x.ts).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + (x.por ? '<br><span class="field-hint">' + esc(nomeDe(x.por)) + '</span>' : '') + '</td>' +
-        '<td class="n cv-act">' + (ro ? '' : '<button class="btn-link" onclick="cvSObs(\'' + id + '\')">Obs</button> <button class="btn-danger-text" onclick="cvSExcluir(\'' + id + '\')">Excluir</button>') + '</td></tr>' +
+        '<td class="n cv-act">' + (ro ? '' : (x.st === 'Aberto' ? '<button class="btn-primary cv-liq" onclick="cvSLiquidar(\'' + id + '\')">✓ Localizado</button> ' : '') + '<button class="btn-link" onclick="cvSObs(\'' + id + '\')">Obs</button> <button class="btn-danger-text" onclick="cvSExcluir(\'' + id + '\')">Excluir</button>') + '</td></tr>' +
         (ab ? '<tr class="cv-det"><td></td><td colspan="9">' + (x.obs ? '<div class="field-hint" style="margin-bottom:6px">Obs.: ' + esc(x.obs) + '</div>' : '') +
           (cands.length ? '<table class="cv-tab cv-compact"><thead><tr><th>Entrega</th><th>Status</th><th>Transportadora</th><th class="n">Qtd do item</th><th>Por quê</th><th></th></tr></thead><tbody>' +
             cands.map(c => '<tr><td class="cv-mono"><b>' + esc(c.e) + '</b></td><td>' + esc(c.ev) + '</td><td>' + esc(c.t) + '</td><td class="n">' + fInt(c.q) + '</td><td>' +

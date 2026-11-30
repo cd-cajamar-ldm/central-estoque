@@ -371,3 +371,5 @@ img[data-foto]{ cursor:zoom-in; }
 /* Clique para copiar (EAN, código) */
 .cv-copia{ cursor:copy; }
 .cv-copia:hover{ color:#FE5000; text-decoration:underline dotted; }
+
+.cv-liq{ padding:4px 10px; font-size:12px; border-radius:6px; background:#1F8A52; white-space:nowrap; }
