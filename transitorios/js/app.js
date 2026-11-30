@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v4';
+const IR_APP_VERSION = 'v5';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -740,8 +740,8 @@ function irRenderTransitorios(){
   if(!IR._transGanhos){ irTransCarregarGanhos(); return irDivCarregando(); }
   if(!IR.est390Locais.length){
     return irEmptyState('Sem estoque importado',
-      'Importe a QRY0390 (ficha dos itens) e depois a QRY0160 (saldo com data de movimento) na aba Importação.',
-      "irSwitchTab('importacao')", 'Ir para Importação');
+      'As bases (QRY0390, QRY0160 e QRY410) vêm sozinhas do Almoxarifado da Oficina. Confira se elas estão lá e se a pasta Bases está conectada neste computador.',
+      "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
   }
   const c = irTransCalc();
   const m = IR.est390Meta || {};
@@ -1566,7 +1566,7 @@ const IR_TELAS = {
   transitorios:['Gestão de Transitórios','Estoque parado fora do picking, por setor responsável.'],
   indicadores:['Indicadores','Setores ofensores, risco de perda e evolução do saldo parado.'],
   base:['Base de transitórios','Todos os transitórios, X1 e X2 em colunas — consulta, fora do report.'],
-  importacao:['Importação','QRY0390, QRY0160 e QRY410 — as bases do transitório.']
+  /* Importação saiu do menu: as bases vêm sozinhas do Almoxarifado (irAutoAlmox). */
 };
 function irRenderView(){
   const raiz = document.getElementById('viewRoot');

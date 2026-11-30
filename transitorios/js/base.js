@@ -298,8 +298,8 @@ function irRenderBaseTransitorios(){
   if(!IR.est390Locais){ irCarregarEstoque390(); return irDivCarregando(); }
   if(!IR.est390Locais.length){
     return irEmptyState('Sem estoque importado',
-      'Importe a QRY0390 (ficha dos itens) e depois a QRY0160 (saldo com data de movimento) na aba Importação.',
-      "irSwitchTab('importacao')", 'Ir para Importação');
+      'As bases (QRY0390, QRY0160 e QRY410) vêm sozinhas do Almoxarifado da Oficina. Confira se elas estão lá e se a pasta Bases está conectada neste computador.',
+      "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
   }
   const todas = irBaseLinhas();
   const linhas = irBaseOrdenar(irBaseFiltrar(todas));
