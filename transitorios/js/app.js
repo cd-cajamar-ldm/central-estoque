@@ -479,6 +479,58 @@ function irTransItensFaixa(locais){
   for(const f in porFaixa) out[f] = Array.from(porFaixa[f].values()).sort((a,b)=>b.valor-a.valor);
   return out;
 }
+/* Foto do item no popup de detalhe — mesmo esquema já usado no Check de Volume:
+   o site público da Loja do Mecânico devolve a foto pelo código do item (busca
+   por erpId), e o resultado fica em cache no navegador (localStorage) por
+   aparelho, pra não repetir a consulta toda hora. Sem base de "fotos" própria
+   pra importar: o item já tem o código, e o site já tem a foto. */
+const IR_TRANS_FOTO_SITE = 'https://img.lojadomecanico.com.br/256/';
+const IR_TRANS_FOTO_KEY = 'trans-foto-site', IR_TRANS_FOTO_NEG_DIAS = 3;
+function irTransFotoCarrega(){
+  if(IR._transFoto) return IR._transFoto;
+  try{ IR._transFoto = JSON.parse(localStorage.getItem(IR_TRANS_FOTO_KEY) || '{}') || {}; }
+  catch(err){ IR._transFoto = {}; }
+  return IR._transFoto;
+}
+function irTransFotoGuarda(){ try{ localStorage.setItem(IR_TRANS_FOTO_KEY, JSON.stringify(IR._transFoto)); }catch(err){ /* cheio: segue sem guardar */ } }
+function irTransFotoGet(item){ const e = irTransFotoCarrega()[item]; return (e && e[0]) || ''; }
+function irTransFotoPendente(item){ const e = irTransFotoCarrega()[item]; return !e || (!e[0] && Date.now()-e[1] > IR_TRANS_FOTO_NEG_DIAS*864e5); }
+async function irTransBuscarFotoSite(item){
+  const r = await fetch('https://www.lojadomecanico.com.br/busca?q='+encodeURIComponent(item), {referrerPolicy:'no-referrer'});
+  if(!r.ok) throw new Error('site '+r.status);
+  const h = await r.text();
+  // Só vale como "não achou" se for mesmo a página de busca; se o site pediu
+  // verificação (captcha) ou veio outra coisa, é erro — tenta de novo depois.
+  if(/perfdrive|captcha/i.test(r.url) || h.indexOf('ldm_products')<0) throw new Error('site indisponível para consulta');
+  const m = new RegExp('"erpId":'+item.replace(/\D/g,'')+',[\\s\\S]{0,30000}?"images":\\[("[^\\]]*)\\]').exec(h);
+  if(!m) return '';
+  const f = /"([^"]+)"/.exec(m[1]);
+  return f ? f[1] : '';
+}
+let IR_TRANS_FOTO_FILA = [], IR_TRANS_FOTO_RODANDO = 0;
+function irTransFotosPedir(itens){
+  itens.forEach(i=>{ if(irTransFotoPendente(i) && IR_TRANS_FOTO_FILA.indexOf(i)<0) IR_TRANS_FOTO_FILA.push(i); });
+  while(IR_TRANS_FOTO_RODANDO < 2 && IR_TRANS_FOTO_FILA.length){
+    const i = IR_TRANS_FOTO_FILA.shift(); IR_TRANS_FOTO_RODANDO++;
+    irTransBuscarFotoSite(i).then(f=>{ irTransFotoCarrega()[i] = [f, Date.now()]; irTransFotoGuarda(); if(f) irTransTrocarFoto(i); })
+      .catch(()=>{ /* sem acesso ao site agora: tenta de novo na próxima vez que o popup abrir */ })
+      .finally(()=>{ IR_TRANS_FOTO_RODANDO--; irTransFotosPedir([]); });
+  }
+}
+// Troca o placeholder pela foto no lugar, sem reabrir o popup — só útil se ele
+// ainda estiver aberto quando a busca no site terminar.
+function irTransTrocarFoto(item){
+  document.querySelectorAll('[data-trans-foto="'+item+'"]').forEach(el=>{
+    const u = irTransFotoGet(item);
+    if(u) el.outerHTML = irTransFotoHtml(item);
+  });
+}
+function irTransFotoHtml(item){
+  const u = irTransFotoGet(item);
+  if(u) return `<img class="rp-celtip-foto" data-trans-foto="${irEsc(item)}" loading="lazy" referrerpolicy="no-referrer" alt=""
+    src="${irEsc(IR_TRANS_FOTO_SITE+u)}" onerror="this.outerHTML='<span class=&quot;rp-celtip-foto rp-celtip-semfoto&quot; data-trans-foto=&quot;'+this.dataset.transFoto+'&quot;>▣</span>'">`;
+  return `<span class="rp-celtip-foto rp-celtip-semfoto" data-trans-foto="${irEsc(item)}">▣</span>`;
+}
 // Painel flutuante com o detalhe de itens de uma célula — criado uma vez e
 // reaproveitado a cada hover, pra não inflar o HTML da tabela com um popup por célula.
 function irTransCelTip(ev, idx){
@@ -487,16 +539,18 @@ function irTransCelTip(ev, idx){
   let el = document.getElementById('transCelTip');
   if(!el){ el = document.createElement('div'); el.id = 'transCelTip'; el.className = 'rp-celtip'; document.body.appendChild(el); }
   const MOSTRAR = 12;
-  const linhas = d.itens.slice(0, MOSTRAR).map(it=>{
+  const itensMostrados = d.itens.slice(0, MOSTRAR);
+  irTransFotosPedir(itensMostrados.map(it=>it.item));
+  const linhas = itensMostrados.map(it=>{
     const info = irItemInfo(it.item);
     const nome = (info && info.descricao) || '';
-    return `<tr><td class="mono">${irEsc(it.item)}</td><td>${irEsc(nome)}</td>
+    return `<tr><td>${irTransFotoHtml(it.item)}</td><td class="mono">${irEsc(it.item)}</td><td>${irEsc(nome)}</td>
       <td class="num">${irFmtInt(it.qtd)}</td><td class="num">${irFmtMoney(it.valor)}</td>
       <td class="num">${irFmtInt(it.diasParado)} d</td></tr>`;
   }).join('');
   const resto = d.itens.length > MOSTRAR ? `<div class="rp-celtip-mais">+ ${irFmtInt(d.itens.length - MOSTRAR)} item(ns)</div>` : '';
   el.innerHTML = `<div class="rp-celtip-tit">${irEsc(d.local || '(vazio)')} · ${irEsc(d.faixa)}</div>
-    <table class="rp-celtip-tab"><thead><tr><th>Item</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num">Parado</th></tr></thead>
+    <table class="rp-celtip-tab"><thead><tr><th></th><th>Item</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num">Parado</th></tr></thead>
     <tbody>${linhas}</tbody></table>${resto}`;
   el.classList.add('show');
   const rect = ev.currentTarget.getBoundingClientRect();
