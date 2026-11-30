@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v3';
+const IR_APP_VERSION = 'v5';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -740,8 +740,8 @@ function irRenderTransitorios(){
   if(!IR._transGanhos){ irTransCarregarGanhos(); return irDivCarregando(); }
   if(!IR.est390Locais.length){
     return irEmptyState('Sem estoque importado',
-      'Importe a QRY0390 (ficha dos itens) e depois a QRY0160 (saldo com data de movimento) na aba Importação.',
-      "irSwitchTab('importacao')", 'Ir para Importação');
+      'As bases (QRY0390, QRY0160 e QRY410) vêm sozinhas do Almoxarifado da Oficina. Confira se elas estão lá e se a pasta Bases está conectada neste computador.',
+      "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
   }
   const c = irTransCalc();
   const m = IR.est390Meta || {};
@@ -1499,9 +1499,61 @@ function irRenderBasesAvulsas(){
     </div>`;
   };
   return `<div class="panel">
-    <div class="ofe-head"><h3>Bases do transitório</h3></div>
+    <div class="ofe-head"><h3>Bases do transitório</h3>${window.LDM_ALMOX && !window.LDM_SOMENTE_LEITURA ? `<button class="btn btn-secondary" onclick="irAutoAlmox(true)" ${IR.almoxRodando?'disabled':''}>${IR.almoxRodando?'Buscando…':'⟳ Buscar no Almoxarifado'}</button>` : ''}</div>
+    ${window.LDM_ALMOX ? `<p class="av-almox">🔗 Atualiza sozinho pelo Almoxarifado (ao abrir e a cada 15 min). Para os relatórios que não estão lá, use <b>Selecionar</b>.</p>` : ''}
     <div class="av-grid" ondragover="event.preventDefault()">${IR_AVULSAS.map(cartao).join('')}</div>
   </div>`;
+}
+
+/* ---------- Atualização automática pelo Almoxarifado da Oficina ----------
+   O Almoxarifado guarda neste navegador a cópia mais nova de cada relatório da
+   pasta Bases. Ao abrir o app (e a cada 15 min), se lá houver um arquivo MAIS
+   NOVO que o último importado aqui, ele é processado sozinho — na ordem 390 →
+   160 → 410 (a 160 precisa da ficha da 390). A data do arquivo usado fica na
+   config 'transitorio-almox', que vai para a nuvem com as outras configs.
+   Quem só visualiza não importa nada. */
+const IR_ALMOX = [
+  {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
+  {id:'QRY0160', set:f=>{ IR.est160File = f; }, proc:()=>irProcessar160(), data:()=>IR.est390Meta && IR.est390Meta.fonte==='160' && IR.est390Meta.importadoEm},
+  {id:'QRY410', set:f=>{ IR.net410File = f; }, proc:()=>irProcessar410(), data:()=>IR.net410Data && IR.net410Data.processedAt}
+];
+async function irAutoAlmox(manual){
+  const A = window.LDM_ALMOX;
+  if(!A || window.LDM_SOMENTE_LEITURA || IR.almoxRodando || IR.initErro) return;
+  if(IR.est390Processing || IR.est160Processing || IR.net410Processing) return;
+  if(!manual && window.LDM_NUVEM && LDM_NUVEM.ocupado && LDM_NUVEM.ocupado()) return;
+  IR.almoxRodando = true; if(manual) irRenderView();
+  let feitos = 0;
+  try{
+    try{
+      const h = await A.pastaSalva();
+      if(h && await A.permissao(h, false)==='granted') await A.lerPasta(h);
+    }catch(e){ /* sem pasta neste navegador: usa o que o Almoxarifado já tiver */ }
+    const usados = await irGetConfig('transitorio-almox') || {};
+    for(const b of IR_ALMOX){
+      let a = null;
+      try{
+        const p = await A.pacote(b.id);
+        a = p.arquivos.filter(x=>/\.xls[xm]?$/i.test(x.nome))[0];
+      }catch(e){}
+      if(!a) continue;
+      const jaTem = Math.max(usados[b.id]||0, Date.parse(b.data()||'')||0);
+      if(!(a.modificado > jaTem)) continue;
+      b.set(new File([a.blob], a.nome, {lastModified:a.modificado}));
+      const ok = await b.proc();
+      /* grava mesmo se falhou: não tenta o mesmo arquivo de novo até chegar um mais novo */
+      usados[b.id] = a.modificado;
+      await irSetConfig('transitorio-almox', usados);
+      if(ok) feitos++;
+    }
+    if(feitos && window.LDM_NUVEM) LDM_NUVEM.marcar();
+    if(manual && !feitos) irShowToast('Nada novo no Almoxarifado: as bases já estão em dia.');
+  }catch(e){
+    if(manual) irShowToast('Não deu para ler o Almoxarifado: '+e.message, true);
+  }finally{
+    IR.almoxRodando = false;
+    if(manual || feitos) irRenderView();
+  }
 }
 
 /* ============================================================
@@ -1514,7 +1566,7 @@ const IR_TELAS = {
   transitorios:['Gestão de Transitórios','Estoque parado fora do picking, por setor responsável.'],
   indicadores:['Indicadores','Setores ofensores, risco de perda e evolução do saldo parado.'],
   base:['Base de transitórios','Todos os transitórios, X1 e X2 em colunas — consulta, fora do report.'],
-  importacao:['Importação','QRY0390, QRY0160 e QRY410 — as bases do transitório.']
+  /* Importação saiu do menu: as bases vêm sozinhas do Almoxarifado (irAutoAlmox). */
 };
 function irRenderView(){
   const raiz = document.getElementById('viewRoot');
@@ -1588,4 +1640,14 @@ async function irInit(){
     if(irH && IR_TELAS[irH]) irHashTela = irH;
   } catch(e){}
   if(irHashTela) irSwitchTab(irHashTela); else irRenderView();
+  /* Só depois do login e da primeira sincronização com o servidor (senão
+     importaria por cima de dados que ainda estão chegando). */
+  let tent = 0;
+  const espera = setInterval(()=>{
+    const N = window.LDM_NUVEM;
+    if(N && N.ocupado && N.ocupado() && ++tent < 60) return;
+    clearInterval(espera);
+    irAutoAlmox(false);
+    setInterval(()=>irAutoAlmox(false), 15*60*1000);
+  }, 5000);
 }

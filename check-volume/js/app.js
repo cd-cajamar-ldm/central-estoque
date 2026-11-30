@@ -6,13 +6,14 @@
    O andamento da conferência de cada entrega fica neste navegador
    (localStorage) — é rascunho de quem está bipando.
    ============================================================ */
-const CV_VERSAO = 27; // subir a cada alteração (aparece no rodapé do menu; trocar também o ?v= no index.html e o CACHE_VERSION do sw.js)
+const CV_VERSAO = 35; // subir a cada alteração (aparece no rodapé do menu; trocar também o ?v= no index.html e o CACHE_VERSION do sw.js)
 const CV_TAB = 'app_dados', CV_APP = 'checkvolume';
 const CV_TITULOS = {
   conferir: ['Conferir entrega', 'Informe a entrega e bipe os EANs das peças.'],
   entregas: ['Entregas', 'Entregas da QRY0180.'],
   historico: ['Registro de conferências', 'Todas as entregas bipadas, com ou sem divergência.'],
   gestao: ['Gestão de divergências', 'Uma linha por entrega divergente, com classificação e tratativa.'],
+  soltos: ['Itens sem entrega', 'Bipe as peças soltas (ex.: fim de picking) e veja de quais entregas podem ser.'],
   dashboard: ['Dashboard de divergências', 'Indicadores das ocorrências registradas.'],
   configuracoes: ['Configurações', 'Regras das sugestões de outros locais.']
 };
@@ -120,6 +121,8 @@ function montarEnt(linhas, cabs, descs, ops){
 /* ---------- índices ---------- */
 function indexar(){
   CV.porEnt = new Map();
+  CV.porItem = new Map();
+  CV.ent.forEach(r => { let a = CV.porItem.get(r.i); if(!a) CV.porItem.set(r.i, a = []); a.push(r); });
   CV.ent.forEach(r => { let a = CV.porEnt.get(r.e); if(!a) CV.porEnt.set(r.e, a = []); a.push(r); });
   CV.eanMap = new Map();
   Object.keys(CV.itens).forEach(i => (CV.itens[i].e || []).forEach(e => { const k = normEan(e); if(k && !CV.eanMap.has(k)) CV.eanMap.set(k, i); }));
@@ -148,6 +151,7 @@ async function carregar(){
     CV.conf = await ctrlLer('conf').catch(() => []);
     CV.trat = await ctrlLer('trat').catch(() => []);
     CV.and = await ctrlLer('and').catch(() => []);
+    CV.solto = await ctrlLer('solto').catch(() => []);
   } catch(e){
     CV.erro = 'Não consegui ler os dados: ' + (e.message || e) + (/app_dados|relation|does not exist/i.test(String(e.message)) ? ' — a tabela app_dados ainda não foi criada no banco (migração 008).' : '');
   }
@@ -386,6 +390,43 @@ function cvRefoca(inp){
   }, 60);
 }
 function focoBip(){ const i = $('cvBip'); if(i) i.focus(); }
+/* Foto ampliada: clique em qualquer foto (tabela, item bipado, atendimento) abre grande.
+   Em captura, para o clique na foto não abrir/fechar a linha da tabela por baixo. */
+function cvCopiar(txt){
+  const ok = () => toast('Copiado: ' + txt);
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, () => cvCopiaVelho(txt) && ok());
+  else if(cvCopiaVelho(txt)) ok();
+}
+function cvCopiaVelho(txt){
+  const t = document.createElement('textarea'); t.value = txt; t.style.position = 'fixed'; t.style.opacity = '0';
+  document.body.appendChild(t); t.select(); let r = false; try { r = document.execCommand('copy'); } catch(e){} t.remove(); return r;
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest && e.target.closest('[data-copiar]');
+  if(!el || !el.dataset.copiar) return;
+  e.preventDefault(); e.stopPropagation();
+  cvCopiar(el.dataset.copiar);
+  setTimeout(focoBip, 0);
+}, true);
+function cvZoomFecha(){ const z = $('cvZoom'); if(z) z.remove(); focoBip(); }
+document.addEventListener('click', e => {
+  const img = e.target.closest && e.target.closest('img[data-foto]');
+  if(!img) return;
+  e.preventDefault(); e.stopPropagation();
+  const i = img.dataset.foto, x = (CV.linhas || []).find(l => l.i === i);
+  const z = document.createElement('div');
+  z.className = 'cv-zoom'; z.id = 'cvZoom';
+  const grande = fotoTam(urlFoto(i) || img.src, 'IMAGENS').replace('/IMAGENS/IMAGENS/', '/IMAGENS/');
+  z.innerHTML = '<button class="x" aria-label="Fechar">✕</button><figure><img src="' + esc(img.src) + '" data-grande="' + esc(grande) + '" alt="" referrerpolicy="no-referrer"><figcaption>' + esc(i) + (x && x.d ? ' · ' + esc(x.d) : '') + '</figcaption></figure>';
+  z.addEventListener('click', cvZoomFecha);
+  document.body.appendChild(z);
+  /* Mostra na hora a que já está carregada e troca pela grande quando ela chegar. */
+  const zi = z.querySelector('figure img'), alta = new Image();
+  alta.referrerPolicy = 'no-referrer';
+  alta.onload = () => { zi.src = alta.src; };
+  alta.src = zi.dataset.grande;
+}, true);
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('cvZoom')) cvZoomFecha(); });
 function cvToggle(i){
   const sel = window.getSelection && String(window.getSelection() || '');
   if(sel) return;                                          /* está selecionando texto para copiar: não abre a linha */
@@ -439,8 +480,12 @@ function urlFoto(i){
   const f = fotoSiteGet(i);
   return f ? FOTO_SITE + f : '';
 }
+/* O servidor de imagens da loja tem a mesma foto em vários tamanhos (/256/, /512/, /1000/;
+   /IMAGENS/ = 1000 px). Miniatura usa a pequena; a foto do item usa 512; o zoom usa a maior. */
+function fotoTam(u, tam){ return u ? u.replace(/\/(256|512|600|800|1000)\//, '/' + tam + '/') : u; }
 function fotoHtml(i, cls){
-  const u = urlFoto(i);
+  let u = urlFoto(i);
+  if(cls === 'cv-foto' || cls === 'atd-foto') u = fotoTam(u, 512);
   const ph = '<span class="' + cls + ' cv-semfoto" data-foto="' + esc(i) + '" title="Sem foto">▣</span>';
   if(!u) return ph;
   return '<img class="' + cls + '" data-foto="' + esc(i) + '" loading="lazy" referrerpolicy="no-referrer" src="' + esc(u) + '" alt="" onerror="this.outerHTML=\'<span class=\\\'' + cls + ' cv-semfoto\\\'>▣</span>\'">';
@@ -534,8 +579,8 @@ function atualizar(){
   // item bipado
   const u = CV.ult, xi = u && u.i ? CV.linhas.find(l => l.i === u.i) : null;
   $('cvBipado').innerHTML = xi ? '<div class="cv-card cv-bp ' + (u.tipo === 'sobra' ? 'sobra' : '') + '"><div class="h">' + (u.tipo === 'sobra' ? '⚠ Sobra — peça a mais' : '✓ Item bipado') + '</div><div class="c">' + fotoHtml(xi.i, 'cv-foto') +
-      '<div><div class="e">EAN ' + esc(u.ean) + '</div><div class="d">' + esc(xi.d) + '</div><div style="margin:8px 0"><span class="cv-pill cv-' + (u.tipo === 'sobra' ? 'sobra' : (u.n >= u.prev ? 'ok' : 'falta')) + '">' + (u.n >= u.prev && u.tipo !== 'sobra' ? 'Conferido' : (u.tipo === 'sobra' ? 'Sobra' : 'Faltante')) + ' · ' + u.n + ' de ' + u.prev + '</span></div><div class="l">Local de origem<b>' + esc(xi.orig[0] || 'não informado') + '</b></div></div></div></div>'
-    : (u && u.tipo === 'ean' ? '<div class="cv-card cv-bp ean"><div class="h">? EAN não identificado</div><div class="c"><div><div class="e">EAN ' + esc(u.ean) + '</div><div class="d">' + esc(u.txt.replace(/^EAN NÃO IDENTIFICADO · [^ ]+ — /, '')) + '</div></div></div></div>'
+      '<div><div class="e cv-copia" data-copiar="' + esc(u.ean) + '" title="Clique para copiar">EAN ' + esc(u.ean) + '</div><div class="d">' + esc(xi.d) + '</div><div style="margin:8px 0"><span class="cv-pill cv-' + (u.tipo === 'sobra' ? 'sobra' : (u.n >= u.prev ? 'ok' : 'falta')) + '">' + (u.n >= u.prev && u.tipo !== 'sobra' ? 'Conferido' : (u.tipo === 'sobra' ? 'Sobra' : 'Faltante')) + ' · ' + u.n + ' de ' + u.prev + '</span></div><div class="l">Local de origem<b>' + esc(xi.orig[0] || 'não informado') + '</b></div></div></div></div>'
+    : (u && u.tipo === 'ean' ? '<div class="cv-card cv-bp ean"><div class="h">? EAN não identificado</div><div class="c"><div><div class="e cv-copia" data-copiar="' + esc(u.ean) + '" title="Clique para copiar">EAN ' + esc(u.ean) + '</div><div class="d">' + esc(u.txt.replace(/^EAN NÃO IDENTIFICADO · [^ ]+ — /, '')) + '</div></div></div></div>'
       : '<div class="cv-card cv-bp vazio"><div class="h">Item bipado</div><div class="c"><div class="d" style="color:var(--ink-soft)">' + esc(u ? u.txt : 'Aguardando a primeira leitura...') + '</div></div></div>');
   // conferência em andamento (histórico das leituras)
   const nome = i => { const l = CV.linhas.find(x => x.i === i); return l ? l.d : ''; };
@@ -552,7 +597,7 @@ function atualizar(){
   $('cvTabela').innerHTML = '<div class="cv-card cv-tb"><h3>Itens da entrega<s>' + (CV.fotoMap && CV.fotoMap.size ? (n => n ? n + ' de ' + CV.linhas.length + ' itens sem foto' : 'toque numa linha com pendência para ver onde achar')(CV.linhas.filter(x => !urlFoto(x.i)).length) : 'sem fotos: a base Imagens ainda não chegou') + '</s></h3><div class="cv-sc"><table class="cv-tab cv-compact cv-itens"><thead><tr><th>Foto</th><th>Código</th><th>Descrição</th><th>EAN</th><th class="n">Prev.</th><th class="n">Bip.</th><th class="n">Pend.</th><th>Status</th><th></th></tr></thead><tbody>' +
     ls.map(x => {
       const b = s.bips[x.i] || 0, st = cvSituacao(x), pen = Math.max(x.prev - b, 0), ab = CV.aberto.has(x.i);
-      return '<tr class="' + (pen ? 'clicavel ' : '') + (st === 'falta' ? 'r-falta' : st === 'sobra' ? 'r-sobra' : '') + '"' + (pen ? ' onclick="cvToggle(\'' + esc(x.i) + '\')"' : '') + '><td>' + fotoHtml(x.i, 'cv-th') + '</td><td class="cv-mono">' + esc(x.i) + '</td><td class="cv-desc" title="' + esc(x.d) + '">' + esc(descCurta(x.d)) + '</td><td class="cv-mono cv-eancol" title="' + esc(x.eans.join(' / ')) + '">' + (x.eans.length ? esc(x.eans[0]) + (x.eans.length > 1 ? ' +' + (x.eans.length - 1) : '') : '<span class="field-hint">não cadastrado</span>') + '</td>' +
+      return '<tr class="' + (pen ? 'clicavel ' : '') + (st === 'falta' ? 'r-falta' : st === 'sobra' ? 'r-sobra' : '') + '"' + (pen ? ' onclick="cvToggle(\'' + esc(x.i) + '\')"' : '') + '><td>' + fotoHtml(x.i, 'cv-th') + '</td><td class="cv-mono cv-copia" data-copiar="' + esc(x.i) + '" title="Clique para copiar o código">' + esc(x.i) + '</td><td class="cv-desc" title="' + esc(x.d) + '">' + esc(descCurta(x.d)) + '</td><td class="cv-mono cv-eancol cv-copia" data-copiar="' + esc(x.eans[0] || '') + '" title="Clique para copiar · ' + esc(x.eans.join(' / ')) + '">' + (x.eans.length ? esc(x.eans[0]) + (x.eans.length > 1 ? ' +' + (x.eans.length - 1) : '') : '<span class="field-hint">não cadastrado</span>') + '</td>' +
         '<td class="n">' + fInt(x.prev) + '</td><td class="n"><b>' + fInt(b) + '</b></td><td class="n">' + fInt(pen) + (b > x.prev ? ' <span style="color:var(--danger)">(+' + fInt(b - x.prev) + ')</span>' : '') + '</td>' +
         '<td><span class="cv-pill cv-' + st + '">' + ROT[st] + '</span></td><td class="n">' + (b ? '<button class="btn-link" onclick="event.stopPropagation();cvMenos(\'' + esc(x.i) + '\')" title="Tirar uma bipagem">−1</button>' : '') + '</td></tr>' +
         (pen && ab ? '<tr class="cv-det"><td colspan="9"><b>Faltam ' + fInt(pen) + '</b> — onde achar:' + blocoLocais(x) + '</td></tr>' : '');
@@ -667,7 +712,7 @@ async function ctrlSalvar(reg, chave){
   await cvSupa.from(CV_TAB).delete().eq('app', CV_APP).eq('chave', chave).eq('versao', reg.id).eq('parte', 0);
   const { error } = await cvSupa.from(CV_TAB).insert({app: CV_APP, chave, versao: reg.id, parte: 0, dados: reg});
   if(error){ const e = new Error(error.message || 'erro ao gravar'); e.code = error.code; e.conflito = error.code === '23505' || /duplicate|unique/i.test(error.message || ''); throw e; }
-  const lista = chave === 'conf' ? CV.conf : chave === 'trat' ? CV.trat : chave === 'and' ? CV.and : chave === 'atd' ? CV.atd : CV.ctrl, i = lista.findIndex(c => c.id === reg.id);
+  const lista = chave === 'conf' ? CV.conf : chave === 'trat' ? CV.trat : chave === 'and' ? CV.and : chave === 'atd' ? CV.atd : chave === 'solto' ? (CV.solto = CV.solto || []) : CV.ctrl, i = lista.findIndex(c => c.id === reg.id);
   if(i >= 0) lista[i] = reg; else lista.push(reg);
 }
 async function ctrlExcluir(id, chave){
@@ -675,7 +720,41 @@ async function ctrlExcluir(id, chave){
   if(somenteLeitura()) throw new Error('Seu acesso é só de visualização.');
   const { error } = await cvSupa.from(CV_TAB).delete().eq('app', CV_APP).eq('chave', chave).eq('versao', id).eq('parte', 0);
   if(error) throw error;
-  if(chave === 'and') CV.and = CV.and.filter(c => c.id !== id); else CV.ctrl = CV.ctrl.filter(c => c.id !== id);
+  const tira = l => l.filter(c => c.id !== id);
+  if(chave === 'and') CV.and = tira(CV.and); else if(chave === 'conf') CV.conf = tira(CV.conf);
+  else if(chave === 'trat') CV.trat = tira(CV.trat); else if(chave === 'atd') CV.atd = tira(CV.atd || []);
+  else if(chave === 'solto') CV.solto = tira(CV.solto || []); else CV.ctrl = tira(CV.ctrl);
+}
+/* Tira uma entrega de tudo: ocorrências, tratativa, atendimento e o registro da conferência
+   (sai da Gestão, do Registro e do Dashboard). Usado para apagar entregas de teste. */
+async function excluirEntregaTudo(ent){
+  for(const c of CV.ctrl.filter(c => c.ent === ent)) await ctrlExcluir(c.id);
+  if(CV.trat.some(t => t.id === ent)) await ctrlExcluir(ent, 'trat');
+  if((CV.atd || []).some(t => t.id === ent)) await ctrlExcluir(ent, 'atd');
+  if(CV.conf.some(c => c.id === ent)) await ctrlExcluir(ent, 'conf');
+}
+async function cvGExcluir(ent){
+  const n = CV.ctrl.filter(c => c.ent === ent).length;
+  if(!confirm('Excluir a entrega ' + ent + ' das divergências?\n\nApaga ' + n + ' ocorrência(s), a tratativa e o registro da conferência (sai também do Registro e do Dashboard). Não dá para desfazer.')) return;
+  try { await excluirEntregaTudo(ent); toast('Entrega ' + ent + ' excluída.'); } catch(e){ toast((e && e.message) || String(e), true); }
+  renderView();
+}
+/* Apaga de uma vez as entregas registradas ANTES de hoje (os testes). */
+async function cvGExcluirTestes(){
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const antes = ts => ts && new Date(ts) < hoje;
+  const ents = new Set();
+  CV.ctrl.forEach(c => { if(antes(c.ts)) ents.add(c.ent); });
+  CV.conf.forEach(c => { if(antes(c.ts)) ents.add(c.ent || c.id); });
+  /* Entrega que também tem registro de hoje fica (é real). */
+  CV.ctrl.forEach(c => { if(!antes(c.ts)) ents.delete(c.ent); });
+  CV.conf.forEach(c => { if(!antes(c.ts)) ents.delete(c.ent || c.id); });
+  if(!ents.size) return toast('Nenhuma entrega anterior a hoje para apagar.');
+  if(!confirm('Apagar ' + ents.size + ' entrega(s) registradas ANTES de hoje (testes)?\n\nSaem da Gestão de divergências, do Registro de conferências e do Dashboard. As de hoje ficam. Não dá para desfazer.')) return;
+  let feitas = 0;
+  try { for(const ent of ents){ await excluirEntregaTudo(ent); feitas++; } toast(feitas + ' entrega(s) de teste apagada(s).'); }
+  catch(e){ toast('Parei em ' + feitas + ' de ' + ents.size + ': ' + ((e && e.message) || e), true); }
+  renderView();
 }
 /* Lê um registro direto da nuvem (a cópia da tela pode estar velha se outra pessoa mexeu). */
 async function ctrlLerUm(chave, id){
@@ -685,7 +764,7 @@ async function ctrlLerUm(chave, id){
 }
 /* Altera só os campos pedidos sobre a versão MAIS RECENTE da nuvem: não apaga o que outra pessoa mudou nesse meio tempo. */
 async function ctrlAtualiza(chave, id, campos){
-  const lista = chave === 'conf' ? CV.conf : chave === 'trat' ? CV.trat : chave === 'and' ? CV.and : chave === 'atd' ? CV.atd : CV.ctrl;
+  const lista = chave === 'conf' ? CV.conf : chave === 'trat' ? CV.trat : chave === 'and' ? CV.and : chave === 'atd' ? CV.atd : chave === 'solto' ? (CV.solto || []) : CV.ctrl;
   const conteudo = Object.keys(campos).filter(k => k !== 'upd' && k !== 'por' && k !== 'ent');   /* horário e autor da gravação sempre diferem entre duas pessoas */
   for(let t = 0; t < 4; t++){
     let ult = null;
@@ -781,6 +860,125 @@ async function cvCExcluir(id){
   try { await ctrlExcluir(id); } catch(e){ toast((e && e.message) || String(e), true); }
   renderView();
 }
+
+/* ---------- Itens sem entrega (peças soltas, ex.: fim de picking) ----------
+   Cada peça bipada vira um registro na nuvem (chave 'solto'). Mesma peça ainda em aberto soma
+   a quantidade. Para cada uma, a QRY0180 mostra as entregas que têm esse item, filtradas pelo
+   status da entrega (EVENTO_NOME; começa em FIM DE PICKING). Entrega com falta registrada
+   desse item e entrega que tem VÁRIAS peças da lista em aberto sobem para o topo. */
+const SOLTO_ST = ['Aberto', 'Localizado', 'Vinculado', 'Devolvido ao endereço', 'Outro'];
+const SOLTO_COR = {'Aberto': '#F59E0B', 'Localizado': '#7C3AED', 'Vinculado': '#1F8A52', 'Devolvido ao endereço': '#0E7490', 'Outro': '#6B7280'};
+CV.sf = {st: 'Aberto', busca: '', ev: null};
+CV.sAberto = new Set();
+function soltoEvs(){
+  const s = new Set(); CV.ent.forEach(r => { if(r.ev) s.add(r.ev); });
+  return Array.from(s).sort();
+}
+function soltoEvPadrao(){
+  if(CV.sf.ev) return CV.sf.ev;
+  const fp = soltoEvs().filter(e => /fim/i.test(e) && /pick/i.test(e));
+  return (CV.sf.ev = new Set(fp.length ? fp : []));   /* vazio = todos */
+}
+/* Entregas candidatas de um item, com pontuação: falta registrada > várias peças da lista > resto. */
+function soltoCands(item, abertos){
+  const evs = soltoEvPadrao(), todas = evs.size === 0;
+  const porEnt = new Map();
+  (CV.porItem.get(item) || []).forEach(r => {
+    if(!todas && !evs.has(r.ev)) return;
+    let c = porEnt.get(r.e); if(!c) porEnt.set(r.e, c = {e: r.e, q: 0, ev: r.ev, t: r.t, op: r.op || ''}); c.q += r.q;
+  });
+  const faltas = new Set(CV.ctrl.filter(c => c.item === item && c.tipo === 'Falta' && c.st !== 'atendida').map(c => c.ent));
+  return Array.from(porEnt.values()).map(c => {
+    c.falta = faltas.has(c.e);
+    c.outros = abertos.filter(x => x.item !== item && (CV.porItem.get(x.item) || []).some(r => r.e === c.e)).length;
+    c.pts = (c.falta ? 1000 : 0) + c.outros * 10;
+    return c;
+  }).sort((a, b) => b.pts - a.pts || a.e.localeCompare(b.e));
+}
+function soltoItemDeBip(v){
+  const t = String(v || '').trim(); if(!t) return null;
+  const i = CV.eanMap.get(normEan(t));
+  if(i) return {item: i, ean: t};
+  if(CV.porItem.has(t) || CV.itens[t]) return {item: t, ean: ''};
+  return {item: '', ean: t};
+}
+async function cvSBipar(){
+  const el = $('cvSBip'); if(!el) return;
+  const v = el.value; el.value = '';
+  if(somenteLeitura()) return toast('Seu acesso é só de visualização.', true);
+  const r = soltoItemDeBip(v); if(!r) return;
+  const d = r.item ? ((CV.itens[r.item] && CV.itens[r.item].d) || ((CV.porItem.get(r.item) || [])[0] || {}).d || '') : 'EAN não identificado';
+  beep(r.item ? 'ok' : 'erro');
+  const ant = (CV.solto || []).find(x => x.st === 'Aberto' && (r.item ? x.item === r.item : x.ean === r.ean));
+  const agora = new Date().toISOString();
+  const reg = ant ? Object.assign({}, ant, {q: (ant.q || 0) + 1, upd: agora})
+                  : {id: 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ts: agora, upd: agora, por: CV.email, item: r.item, ean: r.ean, d, q: 1, st: 'Aberto', ent: '', obs: ''};
+  try { await ctrlSalvar(reg, 'solto'); } catch(e){ toast((e && e.message) || String(e), true); }
+  CV.sUlt = reg.id;
+  renderView(); setTimeout(() => { const i = $('cvSBip'); if(i) i.focus(); }, 0);
+}
+async function cvSSet(id, campos){
+  try { await ctrlAtualiza('solto', id, Object.assign({upd: new Date().toISOString(), por: CV.email}, campos)); }
+  catch(e){ toast((e && e.message) || String(e), true); }
+  renderView();
+}
+function cvSLiquidar(id){
+  const x = (CV.solto || []).find(y => y.id === id); if (!x) return;
+  if (!confirm('Liquidar a sobra de ' + (x.item || x.ean) + ' (' + fInt(x.q) + ' un.)?\nEla sai da lista de abertos como "Localizado".')) return;
+  cvSSet(id, {st: 'Localizado', loc: new Date().toISOString()});
+}
+function cvSSt(id, st){ cvSSet(id, st === 'Vinculado' ? {st} : {st, ent: st === 'Aberto' ? '' : ((CV.solto.find(x => x.id === id) || {}).ent || '')}); }
+function cvSVincular(id, ent){ cvSSet(id, {st: 'Vinculado', ent}); toast('Peça vinculada à entrega ' + ent + '.'); }
+function cvSObs(id){ const x = (CV.solto || []).find(s => s.id === id); if(!x) return; const v = prompt('Observação:', x.obs || ''); if(v === null) return; cvSSet(id, {obs: v.trim()}); }
+function cvSQtd(id){ const x = (CV.solto || []).find(s => s.id === id); if(!x) return; const v = parseInt(prompt('Quantidade:', x.q || 1), 10); if(!(v > 0)) return; cvSSet(id, {q: v}); }
+async function cvSExcluir(id){ if(!confirm('Excluir esta peça da lista?')) return; try { await ctrlExcluir(id, 'solto'); } catch(e){ toast((e && e.message) || String(e), true); } renderView(); }
+function cvSF(k, v){ CV.sf[k] = v; renderView(); }
+function cvSEv(ev){ const s = soltoEvPadrao(); if(ev === '*') s.clear(); else if(s.has(ev)) s.delete(ev); else s.add(ev); renderView(); }
+function cvSAbre(id){ if(CV.sAberto.has(id)) CV.sAberto.delete(id); else CV.sAberto.add(id); renderView(); }
+function viewSoltos(){
+  if(CV.carregando) return '<p class="field-hint">Carregando...</p>';
+  const ro = somenteLeitura(), todos = (CV.solto || []).slice().sort((a, b) => (b.upd || b.ts).localeCompare(a.upd || a.ts));
+  const abertos = todos.filter(x => x.st === 'Aberto');
+  const q = CV.sf.busca.trim().toLowerCase();
+  const lista = todos.filter(x => (!CV.sf.st || x.st === CV.sf.st) && (!q || [x.item, x.d, x.ean, x.ent, x.obs, x.por].join(' ').toLowerCase().indexOf(q) >= 0));
+  const evs = soltoEvs(), sel = soltoEvPadrao();
+  const chip = (v, t) => '<button class="chip' + (CV.sf.st === v ? ' active' : '') + '" onclick="cvSF(\'st\',\'' + v + '\')">' + t + '</button>';
+  let h = '';
+  if(!ro) h += '<div class="panel"><h3>Bipar peça solta</h3><div class="panel-sub">Bipe as peças uma atrás da outra. A mesma peça em aberto soma a quantidade.</div>' +
+    '<div class="filter-bar"><input id="cvSBip" class="cv-in-s" style="flex:1;min-width:220px;font-size:18px;padding:10px 12px" placeholder="Bipe o EAN ou digite o código do item" autocomplete="off" inputmode="numeric" onkeydown="if(event.key===\'Enter\')cvSBipar()"></div></div>';
+  /* Entregas com mais peças da lista em aberto */
+  const cont = new Map();
+  abertos.filter(x => x.item).forEach(x => soltoCands(x.item, abertos).forEach(c => { let o = cont.get(c.e); if(!o) cont.set(c.e, o = {e: c.e, n: 0, ev: c.ev, t: c.t, falta: false}); o.n++; o.falta = o.falta || c.falta; }));
+  const rank = Array.from(cont.values()).filter(o => o.n > 1 || o.falta).sort((a, b) => b.n - a.n || (b.falta - a.falta)).slice(0, 8);
+  h += '<div class="panel cv-gap"><h3>Status da entrega</h3><div class="panel-sub">Só entram as entregas nesses status (da QRY0180). Nenhum marcado = todos.</div><div class="filter-bar cv-fb">' +
+    '<button class="chip' + (!sel.size ? ' active' : '') + '" onclick="cvSEv(\'*\')">Todos</button>' +
+    evs.map(e => '<button class="chip' + (sel.has(e) ? ' active' : '') + '" onclick="cvSEv(\'' + sq(e) + '\')">' + esc(e) + '</button>').join('') + '</div>' +
+    (rank.length ? '<div class="cv-gap"><b>Entregas mais prováveis</b> <span class="field-hint">(têm várias peças da lista em aberto, ou falta registrada)</span><div class="filter-bar">' +
+      rank.map(o => '<span class="cv-pill" style="background:' + (o.falta ? '#C2410C' : '#001A72') + '">' + esc(o.e) + ' · ' + o.n + ' peça' + (o.n > 1 ? 's' : '') + (o.falta ? ' · falta' : '') + '</span>').join(' ') + '</div></div>' : '') + '</div>';
+  h += '<div class="filter-bar cv-fb cv-gap">' + chip('', 'Todos · ' + todos.length) + SOLTO_ST.map(st => chip(st, st + ' · ' + todos.filter(x => x.st === st).length)).join('') +
+    '<input type="text" class="cv-in-s" style="flex:1;min-width:180px" placeholder="Buscar item, entrega, observação..." value="' + esc(CV.sf.busca) + '" oninput="CV.sf.busca=this.value;clearTimeout(CV._sbt);CV._sbt=setTimeout(renderView,300)"></div>';
+  h += '<div class="table-wrap"><table class="cv-tab cv-compact"><thead><tr><th></th><th>Foto</th><th>Item</th><th>Descrição</th><th class="n">Qtd</th><th>Entregas possíveis</th><th>Status</th><th>Entrega</th><th>Bipado</th><th></th></tr></thead><tbody>' +
+    (lista.length ? lista.map(x => {
+      const id = sq(x.id), cands = x.item ? soltoCands(x.item, abertos) : [], ab = CV.sAberto.has(x.id), ult = CV.sUlt === x.id;
+      const top = cands.slice(0, 3).map(c => '<span class="cv-pill" style="background:' + (c.falta ? '#C2410C' : c.outros ? '#001A72' : '#6B7280') + '" title="' + esc(c.ev + ' · ' + c.t) + '">' + esc(c.e) + '</span>').join(' ') + (cands.length > 3 ? ' <span class="field-hint">+' + (cands.length - 3) + '</span>' : '');
+      const stSel = ro ? '<span class="cv-pill" style="background:' + SOLTO_COR[x.st] + '">' + esc(x.st) + '</span>' : '<select class="cv-in-s cv-tipo-s" style="border-color:' + SOLTO_COR[x.st] + '" onchange="cvSSt(\'' + id + '\',this.value)">' + SOLTO_ST.map(o => '<option' + (o === x.st ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
+      return '<tr' + (ult ? ' style="background:rgba(254,80,0,.08)"' : '') + '><td><button class="btn-link" onclick="cvSAbre(\'' + id + '\')">' + (ab ? '▾' : '▸') + '</button></td><td>' + (x.item ? fotoHtml(x.item, 'cv-th') : '') + '</td>' +
+        '<td class="cv-mono"><b>' + esc(x.item || x.ean) + '</b></td><td class="cv-cut" title="' + esc(x.d) + '">' + esc(descCurta(x.d || '')) + '</td>' +
+        '<td class="n">' + (ro ? fInt(x.q) : '<span class="cv-edit" onclick="cvSQtd(\'' + id + '\')">' + fInt(x.q) + '</span>') + '</td>' +
+        '<td>' + (x.item ? (cands.length ? top : '<span class="field-hint">nenhuma nesse status</span>') : '<span class="field-hint">EAN sem cadastro</span>') + '</td>' +
+        '<td>' + stSel + '</td><td class="cv-mono">' + esc(x.ent || '') + '</td>' +
+        '<td>' + fData((x.ts || '').slice(0, 10)) + ' ' + new Date(x.ts).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}) + (x.por ? '<br><span class="field-hint">' + esc(nomeDe(x.por)) + '</span>' : '') + '</td>' +
+        '<td class="n cv-act">' + (ro ? '' : (x.st === 'Aberto' ? '<button class="btn-primary cv-liq" onclick="cvSLiquidar(\'' + id + '\')">✓ Localizado</button> ' : '') + '<button class="btn-link" onclick="cvSObs(\'' + id + '\')">Obs</button> <button class="btn-danger-text" onclick="cvSExcluir(\'' + id + '\')">Excluir</button>') + '</td></tr>' +
+        (ab ? '<tr class="cv-det"><td></td><td colspan="9">' + (x.obs ? '<div class="field-hint" style="margin-bottom:6px">Obs.: ' + esc(x.obs) + '</div>' : '') +
+          (cands.length ? '<table class="cv-tab cv-compact"><thead><tr><th>Entrega</th><th>Status</th><th>Transportadora</th><th class="n">Qtd do item</th><th>Por quê</th><th></th></tr></thead><tbody>' +
+            cands.map(c => '<tr><td class="cv-mono"><b>' + esc(c.e) + '</b></td><td>' + esc(c.ev) + '</td><td>' + esc(c.t) + '</td><td class="n">' + fInt(c.q) + '</td><td>' +
+              [c.falta ? '<span class="cv-pill" style="background:#C2410C">falta registrada</span>' : '', c.outros ? '<span class="cv-pill" style="background:#001A72">+' + c.outros + ' peça(s) da lista</span>' : ''].join(' ') + '</td><td class="n">' +
+              (ro ? '' : '<button class="btn btn-secondary btn-sm" onclick="cvSVincular(\'' + id + '\',\'' + sq(c.e) + '\')">Vincular</button>') + '</td></tr>').join('') + '</tbody></table>'
+            : '<span class="field-hint">Nenhuma entrega com esse item nos status marcados.</span>') + '</td></tr>' : '');
+    }).join('') : '<tr><td colspan="10" class="field-hint" style="padding:16px">Nenhuma peça' + (CV.sf.st ? ' com status ' + esc(CV.sf.st) : '') + '.</td></tr>') + '</tbody></table></div>';
+  return h;
+}
+
 /* ---------- Gestão de divergências: uma linha por entrega divergente ---------- */
 const sq = v => String(v == null ? '' : v).replace(/'/g, '');
 function classeAuto(ocs){
@@ -815,7 +1013,8 @@ function viewGestao(){
   let h = '<div class="filter-bar cv-fb">' + chip('', 'Todas · ' + todas.length) + chip('abertas', 'Em aberto · ' + nAb) + STATUS_TR.map(st => chip(st, st + ' · ' + todas.filter(g => g.st === st).length)).join('') +
     '<select class="cv-in-s" onchange="cvGF(\'classe\',this.value)"><option value="">Todas as classificações</option>' + CLASSES.map(c => '<option' + (CV.gf.classe === c ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
     '<input type="text" id="cvGBusca" class="cv-in-s" style="flex:1;min-width:180px" placeholder="Buscar entrega, transportadora, meca, responsável..." value="' + esc(CV.gf.busca) + '" oninput="cvGBusca(this.value)">' +
-    (ro ? '' : '<button class="btn btn-orange btn-sm" onclick="cvCNovo()">+ Nova ocorrência</button>') + '<button class="btn btn-secondary btn-sm" onclick="cvGExportar()">Exportar</button></div>';
+    (ro ? '' : '<button class="btn btn-orange btn-sm" onclick="cvCNovo()">+ Nova ocorrência</button>') + '<button class="btn btn-secondary btn-sm" onclick="cvGExportar()">Exportar</button>' +
+    (ro ? '' : '<button class="btn-danger-text" title="Apaga as entregas registradas antes de hoje" onclick="cvGExcluirTestes()">Apagar testes (antes de hoje)</button>') + '</div>';
   if(CV.cnovo && !ro){
     h += '<div class="cv-card cv-novo"><div><span class="cv-lab">Entrega</span><input id="cnEnt" class="cv-in-s" inputmode="numeric"></div><div><span class="cv-lab">Item (código)</span><input id="cnItem" class="cv-in-s" placeholder="opcional"></div>' +
       '<div><span class="cv-lab">Tipo</span><select id="cnTipo" class="cv-in-s">' + TIPOS.map(t => '<option' + (t === 'Avaria' ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></div><div><span class="cv-lab">Qtd</span><input id="cnQtd" type="number" min="1" value="1" class="cv-in-s" style="width:70px"></div>' +
@@ -828,7 +1027,7 @@ function viewGestao(){
       g.ocs.forEach(c => { cont[c.tipo] = (cont[c.tipo] || 0) + (c.q || 0); });
       const sel = (opts, atual, campo, cor) => ro ? '<span class="cv-pill" style="background:' + cor + '">' + esc(atual) + '</span>' : '<select class="cv-in-s cv-tipo-s" style="border-color:' + cor + '" onchange="cvGSet(\'' + e + '\',\'' + campo + '\',this.value)">' + opts.map(o => '<option' + (o === atual ? ' selected' : '') + '>' + o + '</option>').join('') + '</select>';
       const txt = (campo, v, rot) => ro ? esc(v || '') : '<span class="cv-edit" title="' + esc(v || 'Clique para editar') + '" onclick="cvGTexto(\'' + e + '\',\'' + campo + '\',\'' + rot + '\')">' + (v ? esc(v.length > 40 ? v.slice(0, 40) + '…' : v) : '<span class="field-hint">+ ' + rot.toLowerCase() + '</span>') + '</span>';
-      return '<tr class="' + (g.st === 'Resolvida' ? 'g-ok' : '') + '"><td class="n" style="white-space:nowrap"><button class="btn-link" onclick="cvGAbre(\'' + e + '\')">' + (aberto ? '▾' : '▸') + '</button><button class="btn-link" title="Atender entrega (celular)" onclick="cvGAtender(\'' + e + '\')">📱</button></td><td class="cv-mono"><b>' + esc(g.ent) + '</b></td><td>' + fData(g.ts.slice(0, 10)) + '</td><td class="cv-cut">' + esc(g.t) + '</td><td class="cv-cut">' + esc(mecaNome(g.meca)) + '</td>' +
+      return '<tr class="' + (g.st === 'Resolvida' ? 'g-ok' : '') + '"><td class="n" style="white-space:nowrap"><button class="btn-link" onclick="cvGAbre(\'' + e + '\')">' + (aberto ? '▾' : '▸') + '</button><button class="btn-link" title="Atender entrega (celular)" onclick="cvGAtender(\'' + e + '\')">📱</button>' + (ro ? '' : '<button class="btn-link" title="Excluir esta entrega das divergências" onclick="cvGExcluir(\'' + e + '\')">🗑</button>') + '</td><td class="cv-mono"><b>' + esc(g.ent) + '</b></td><td>' + fData(g.ts.slice(0, 10)) + '</td><td class="cv-cut">' + esc(g.t) + '</td><td class="cv-cut">' + esc(mecaNome(g.meca)) + '</td>' +
         '<td class="n">' + (g.itens > 1 ? '<b>' + g.itens + '</b>' : g.itens) + '</td><td>' + Object.keys(cont).map(t => '<span class="cv-pill" style="background:' + (TIPO_COR[t] || '#001A72') + '" title="' + esc(t) + '">' + esc(t.replace('EAN não identificado', 'EAN')) + ' ' + cont[t] + '</span>').join(' ') + '</td><td class="n"><b>' + fInt(g.q) + '</b></td>' +
         '<td>' + sel(CLASSES, g.classe, 'classe', TIPO_COR[g.classe] || '#6B7280') + '</td><td>' + sel(STATUS_TR, g.st, 'st', STATUS_COR[g.st]) + '</td><td class="cv-cut">' + txt('resp', g.tr.resp, 'Responsável') + '</td><td class="cv-cut" style="max-width:240px">' + txt('trat', g.tr.trat, 'Tratativa') + '</td><td class="n">' + (g.st === 'Resolvida' ? '—' : diasDesde(g.ts) + ' d') + '</td></tr>' +
         (aberto ? '<tr class="cv-det"><td></td><td colspan="12"><table class="cv-tab cv-compact"><thead><tr><th>Item</th><th>Descrição</th><th>Tipo</th><th class="n">Qtd</th><th>Local</th><th>Observação</th><th>Status</th><th></th></tr></thead><tbody>' + g.ocs.map(c => { const id = sq(c.id); return '<tr><td class="cv-mono">' + esc(c.item || '') + '</td><td class="cv-cut" title="' + esc(c.d || '') + '">' + esc(c.d || '') + '</td>' +
@@ -892,6 +1091,19 @@ async function cvLiberar(ent){
   try { await ctrlExcluir(ent, 'and'); toast('Entrega ' + ent + ' liberada.'); } catch(e){ toast((e && e.message) || String(e), true); }
   renderView();
 }
+/* Lixeira no Registro de conferências: pergunta antes e apaga a entrega de tudo
+   (conferência, ocorrências, tratativa, atendimento e andamento). */
+async function cvHExcluir(ent){
+  const temDiv = CV.ctrl.some(c => c.ent === ent);
+  if(!confirm('Apagar a entrega ' + ent + '?\n\nSai do Registro de conferências' + (temDiv ? ', da Gestão de divergências' : '') + ' e do Dashboard. Não dá para desfazer.')) return;
+  try {
+    await excluirEntregaTudo(ent);
+    if(CV.and.some(a => a.id === ent)) await ctrlExcluir(ent, 'and');
+    try { localStorage.removeItem(sessKey(ent)); } catch(e){}
+    toast('Entrega ' + ent + ' apagada.');
+  } catch(e){ toast((e && e.message) || String(e), true); }
+  renderView();
+}
 function hLista(){
   const f = CV.hf, q = f.busca.trim().toLowerCase();
   const todas = CV.conf.concat(sessoesAbertas());
@@ -914,7 +1126,7 @@ function viewHistorico(){
       '<td class="n">' + fInt(c.itens) + '</td><td class="n">' + fInt(c.pecas) + '</td><td class="n"><b>' + fInt(c.bip) + '</b></td>' +
       (c.andamento ? '<td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="cv-pill cv-pend">Em andamento</span></td><td class="n" title="última leitura">há ' + fMin(c.parada * 60) + '</td>' :
       '<td class="n">' + (c.falta ? '<b style="color:#B45309">' + fInt(c.falta) + '</b>' : '0') + '</td><td class="n">' + (c.sobra ? '<b style="color:#7E22CE">' + fInt(c.sobra) + '</b>' : '0') + '</td><td class="n">' + (c.ean ? '<b style="color:var(--danger)">' + fInt(c.ean) + '</b>' : '0') + '</td><td><span class="cv-pill ' + (c.div ? 'cv-falta' : 'cv-ok') + '">' + (c.div ? 'Com divergência' : 'Sem divergência') + '</span></td><td class="n">' + (c.dur > 0 ? fMin(c.dur) : '—') + '</td>') +
-      '<td class="n" style="white-space:nowrap"><button class="btn-link" onclick="abrirEntrega(\'' + sq(c.ent) + '\')">Abrir</button>' + (c.nuvem && !somenteLeitura() ? ' <button class="btn-danger-text" onclick="cvLiberar(\'' + sq(c.ent) + '\')">Liberar</button>' : '') + '</td></tr>').join('')
+      '<td class="n" style="white-space:nowrap"><button class="btn-link" onclick="abrirEntrega(\'' + sq(c.ent) + '\')">Abrir</button>' + (c.nuvem && !somenteLeitura() ? ' <button class="btn-danger-text" onclick="cvLiberar(\'' + sq(c.ent) + '\')">Liberar</button>' : '') + (somenteLeitura() ? '' : ' <button class="btn-link" title="Apagar esta entrega" onclick="cvHExcluir(\'' + sq(c.ent) + '\')">🗑</button>') + '</td></tr>').join('')
       : '<tr><td colspan="14" class="field-hint" style="padding:16px">Nenhuma conferência registrada. Cada entrega fica aqui ao clicar em Finalizar conferência.</td></tr>') + '</tbody></table></div>' +
     '<div class="field-hint" style="margin-top:8px">' + fInt(lista.length) + ' conferência(s) · ' + fInt(pecas) + ' peças bipadas</div>' +
     (pags > 1 ? '<div class="cv-pag"><button class="btn btn-secondary" onclick="cvHPag(-1)"' + (CV.hpag === 0 ? ' disabled' : '') + '>←</button><span>Página ' + (CV.hpag + 1) + ' de ' + pags + '</span><button class="btn btn-secondary" onclick="cvHPag(1)"' + (CV.hpag >= pags - 1 ? ' disabled' : '') + '>→</button></div>' : '');
@@ -1398,9 +1610,16 @@ function atdRender(){
       if(r) return '<div class="atd-loc ' + (r.s === 'ok' ? 'ok' : 'no') + '"><div><code>' + esc(l.loc) + '</code>' + sd + '</div><div class="atd-r"><b>' + (r.s === 'ok' ? '✓ Achei ' + fInt(r.q) : '✗ Não tem') + '</b>' + (ro ? '' : '<button type="button" class="atd-lk" onclick="atdMarca(' + ik + ',' + li + ',\'x\')">desfazer</button>') + '</div></div>';
       const q0 = Math.max(1, Math.min(falta || 1, l.saldo || falta || 1));
       return '<div class="atd-loc"><div><code>' + esc(l.loc) + '</code>' + sd + '</div>' + (ro ? '' : '<div class="atd-r"><input type="number" inputmode="numeric" min="1" id="atq_' + ik + '_' + li + '" value="' + q0 + '" aria-label="Quantidade achada"><button type="button" class="atd-b ok" onclick="atdMarca(' + ik + ',' + li + ',\'ok\')">✓ Achei</button><button type="button" class="atd-b no" onclick="atdMarca(' + ik + ',' + li + ',\'no\')">✗ Não tem</button></div>') + '</div>';
-    }).join('') || '<div class="atd-loc"><div class="field-hint">' + (CV.saldo.length ? 'Nenhum local com saldo no sistema.' : 'Importe a QRY0390 para ver locais.') + '</div></div>';
+    }).join('') || '<div class="atd-loc"><div class="field-hint">' + (CV.saldo.length ? 'Nenhum local com saldo no sistema.' : 'A QRY0390 ainda não chegou.') + '</div></div>';
     const o = m._outro;
-    const outro = o ? '<div class="atd-loc ok"><div><code>' + esc(o.loc) + '</code><small>Outro local</small></div><div class="atd-r"><b>✓ Achei ' + fInt(o.q) + '</b>' + (ro ? '' : '<button type="button" class="atd-lk" onclick="atdOutro(' + ik + ',true)">desfazer</button>') + '</div></div>' : (ro || e.st === 'ok' ? '' : '<div class="atd-loc"><div><small>Achou em outro local?</small></div><div class="atd-r"><button type="button" class="atd-b" onclick="atdOutro(' + ik + ')">+ Outro local</button></div></div>');
+    const outroForm = !ro && !o && A.outroForm === ik
+      ? '<div class="atd-loc atd-of"><div class="atd-of-t">Onde você achou?</div>' +
+        '<div class="atd-of-chips">' + ATD_LOCAIS_RAPIDOS.map(n => '<button type="button" class="atd-lr" onclick="atdOutroChip(' + ik + ',\'' + n + '\')">' + n + '</button>').join('') + '</div>' +
+        '<div class="atd-of-l"><input type="text" id="atdOL_' + ik + '" placeholder="ou digite o endereço (ex.: MZB 011 005 29)" autocomplete="off" oninput="this.value=this.value.toUpperCase()" onkeydown="if(event.key===\'Enter\')atdOutroOk(' + ik + ')">' +
+        '<input type="number" inputmode="numeric" min="1" id="atdOQ_' + ik + '" value="' + Math.max(falta, 1) + '" aria-label="Quantidade achada"></div>' +
+        '<div class="atd-r"><button type="button" class="atd-b" onclick="atdOutroCancela()">Cancelar</button><button type="button" class="atd-b ok" onclick="atdOutroOk(' + ik + ')">✓ Achei</button></div></div>'
+      : '';
+    const outro = outroForm || (o ? '<div class="atd-loc ok"><div><code>' + esc(o.loc) + '</code><small>Outro local</small></div><div class="atd-r"><b>✓ Achei ' + fInt(o.q) + '</b>' + (ro ? '' : '<button type="button" class="atd-lk" onclick="atdOutro(' + ik + ',true)">desfazer</button>') + '</div></div>' : (ro || e.st === 'ok' ? '' : '<div class="atd-loc"><div><small>Achou em outro local?</small></div><div class="atd-r"><button type="button" class="atd-b" onclick="atdOutro(' + ik + ')">+ Outro local</button></div></div>'));
     return '<section class="atd-card ' + e.st + '"><header>' + fotoHtml(x.i, 'atd-foto') + '<div><div class="atd-cod">' + esc(x.i) + '</div><div class="atd-d">' + esc(x.d) + '</div><div class="atd-f">Faltam <b>' + fInt(f.f) + '</b>' + (e.ach ? ' · achadas <b>' + fInt(e.ach) + '</b>' : '') + '</div></div><span class="atd-st ' + e.st + '">' + ROT[e.st] + '</span></header>' + locs + outro +
       (ro || e.st === 'ok' ? '' : '<button type="button" class="atd-nl' + (m._nl ? ' on' : '') + '" onclick="atdNL(' + ik + ')">' + (m._nl ? '✗ Marcado como não localizado — desfazer' : 'Não localizei em nenhum local') + '</button>') + '</section>';
   }).join('');
@@ -1431,7 +1650,19 @@ function atdMarca(i, li, acao){
 function atdOutro(i, desfaz){
   const A = CV.atdA, f = A.faltas[i], m = A.m[f.x.i] = A.m[f.x.i] || {};
   if(desfaz) delete m._outro;
-  else { const loc = (prompt('Em qual local você achou?') || '').trim().toUpperCase(); if(!loc) return; const q = Math.max(1, parseInt(prompt('Quantas peças achou?', String(Math.max(f.f - atdEstado(i).ach, 1))), 10) || 0); if(!q) return; m._outro = {s: 'ok', loc, q}; delete m._nl; }
+  else { A.outroForm = i; atdRender(); setTimeout(() => { const el = $('atdOL_' + i); if(el) el.focus(); }, 0); return; }
+  atdRender(); atdSalva(f.x.i); atdAvanca(i);
+}
+/* Lugares comuns fora do endereço do sistema: um toque preenche o campo. */
+const ATD_LOCAIS_RAPIDOS = ['SOBRAS', 'AVARIA', 'DEVOLUÇÃO', 'DOCA', 'EXPEDIÇÃO'];
+function atdOutroChip(i, nome){ const el = $('atdOL_' + i); if(el){ el.value = nome; el.focus(); } }
+function atdOutroCancela(){ if(CV.atdA){ CV.atdA.outroForm = null; atdRender(); } }
+function atdOutroOk(i){
+  const A = CV.atdA, f = A.faltas[i], m = A.m[f.x.i] = A.m[f.x.i] || {};
+  const loc = (($('atdOL_' + i) || {}).value || '').trim().toUpperCase();
+  const q = Math.max(1, parseInt(($('atdOQ_' + i) || {}).value, 10) || 0);
+  if(!loc) { toast('Escolha um lugar ou digite o endereço.', true); return; }
+  m._outro = {s: 'ok', loc, q}; delete m._nl; A.outroForm = null;
   atdRender(); atdSalva(f.x.i); atdAvanca(i);
 }
 function atdNL(i){
@@ -1490,7 +1721,7 @@ function cvExportar(){
 }
 
 /* ---------- navegação / estado ---------- */
-const VIEWS = {conferir: viewConferir, entregas: viewEntregas, historico: viewHistorico, gestao: viewGestao, dashboard: viewDashboard, configuracoes: viewConfig};
+const VIEWS = {conferir: viewConferir, entregas: viewEntregas, historico: viewHistorico, gestao: viewGestao, soltos: viewSoltos, dashboard: viewDashboard, configuracoes: viewConfig};
 function renderMsg(){ const el = $('cvMsg'); if(el) el.textContent = CV.ocupado ? '⏳ ' + CV.msg : ''; }
 function renderView(){
   if(CV.erro && !CV.ent.length && !CV.saldo.length && CV.tab !== 'configuracoes'){ $('viewRoot').innerHTML = vazio(); return; }
@@ -1511,7 +1742,7 @@ function renderView(){
   if(CV.tab === 'conferir' && $('cvKpis')) atualizar();
   if(sc) sc.scrollTop = y;
 }
-function cvTab(t){ CV.tab = t; CV.pag = 0; CV.cpag = 0; renderView(); if(t === 'dashboard' || t === 'gestao' || t === 'historico') Promise.all([ctrlLer('ctrl'), ctrlLer('conf'), ctrlLer('trat'), ctrlLer('and')]).then(r => { CV.ctrl = r[0]; CV.conf = r[1]; CV.trat = r[2]; CV.and = r[3]; if(CV.tab === t) renderView(); }).catch(() => {}); cvCloseSidebarMobile(); if(t === 'conferir') setTimeout(() => { const i = $('cvBip') || $('cvEnt'); if(i) i.focus(); }, 0); }
+function cvTab(t){ CV.tab = t; CV.pag = 0; CV.cpag = 0; renderView(); if(t === 'dashboard' || t === 'gestao' || t === 'historico') Promise.all([ctrlLer('ctrl'), ctrlLer('conf'), ctrlLer('trat'), ctrlLer('and')]).then(r => { CV.ctrl = r[0]; CV.conf = r[1]; CV.trat = r[2]; CV.and = r[3]; if(CV.tab === t) renderView(); }).catch(() => {}); cvCloseSidebarMobile(); if(t === 'conferir') setTimeout(() => { const i = $('cvBip') || $('cvEnt'); if(i) i.focus(); }, 0); if(t === 'soltos') setTimeout(() => { const i = $('cvSBip'); if(i) i.focus(); }, 0); }
 function cvPag(n){ CV.pag += n; renderView(); }
 let _cvBT; function cvBuscaEnt(v){ CV.busca = v; CV.pag = 0; clearTimeout(_cvBT); _cvBT = setTimeout(() => { renderView(); const i = $('cvBusca'); if(i){ i.focus(); i.setSelectionRange(v.length, v.length); } }, 250); }
 function cvToggleSidebar(){ const el = $('sidebar'); if(matchMedia('(max-width:860px)').matches) el.classList.toggle('mobile-open'); else el.classList.toggle('collapsed'); }
