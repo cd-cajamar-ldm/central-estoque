@@ -41,7 +41,8 @@ var LEGENDA_PADRAO = [
   {id:'ADE', legenda:'Auditorias', setor:'CD', motivo:'Auditorias CD CAJAMAR', descricao:'ADE - AJUSTE AUDITORIA DE ESTOQUE', net:true},
   {id:'AIC', legenda:'Inventário de Curvas', setor:'CD', motivo:'Curva ABC', descricao:'AIC - AJUSTE INVENTARIO CURVA DE ESTOQUE', net:true},
   {id:'AIT', legenda:'Inventario de Transitorios', setor:'CD', motivo:'Transitorios', descricao:'', net:true},
-  {id:'AII', legenda:'Inventário de Insumos', setor:'CD', motivo:'Almoxerifado', descricao:'', net:true}
+  {id:'AII', legenda:'Inventário de Insumos', setor:'CD', motivo:'Almoxerifado', descricao:'', net:true},
+  {id:'ARR', legenda:'Ajuste Saldo Reversa', setor:'REVERSA', motivo:'AJUSTE DE SALDO (REVERSA)', descricao:'ARR - AJUSTE DE SALDO REVERSA', net:true}
 ];
 var DEPOSITOS_FORA_PADRAO = [21];
 
@@ -98,10 +99,15 @@ function carregaCfg(){
   try { c=JSON.parse(localStorage.getItem(CFG_KEY)||'null'); } catch(e){}
   if(!c || !Array.isArray(c.legenda)) c={legenda:JSON.parse(JSON.stringify(LEGENDA_PADRAO)), depositosFora:DEPOSITOS_FORA_PADRAO.slice()};
   if(!Array.isArray(c.depositosFora)) c.depositosFora=DEPOSITOS_FORA_PADRAO.slice();
+  if(!Array.isArray(c.removidos)) c.removidos=[];
+  // prefixo novo que entrou na legenda padrão (ex.: ARR) chega também em quem já tinha a legenda salva
+  var tem={}; c.legenda.forEach(function(l){ tem[String(l.id||'').trim().toUpperCase()]=1; });
+  LEGENDA_PADRAO.forEach(function(l){ if(!tem[l.id] && c.removidos.indexOf(l.id)===-1) c.legenda.push(JSON.parse(JSON.stringify(l))); });
   return c;
 }
 function salvaCfg(){ try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); } catch(e){} }
 var CFG = carregaCfg();
+salvaCfg(); // grava já a legenda com os prefixos novos do padrão
 
 /* Prefixo = ID da legenda mais longo com que a Observação WMS começa
    (assim "ARI LOT" ganha de "ARI"). Sem legenda: as 3 primeiras letras. */
@@ -116,14 +122,15 @@ function classifica(obs){
   });
   if(melhor) return {prefixo:melhor.id, legenda:melhor.l.legenda||'', setor:melhor.l.setor||'', considerar:!!melhor.l.net, conhecido:true};
   var p=(o.match(/^[A-Z0-9]+/)||[''])[0].slice(0,4)||'(vazio)';
-  return {prefixo:p, legenda:'Sem legenda', setor:'', considerar:false, conhecido:false};
+  // Sem legenda: entra no NET, como na tabela dinâmica da controladoria (lá só sai o que é filtrado)
+  // e no painel NET. Continua aparecendo em alerta para ser classificado na Legenda.
+  return {prefixo:p, legenda:'Sem legenda', setor:'', considerar:true, conhecido:false};
 }
 function avalia(r){
   var c=classifica(r.observacaowms);
   var dep=parseInt(r.iddeposito,10);
   var motivoFora=null;
   if(CFG.depositosFora.indexOf(dep)!==-1) motivoFora='Depósito '+dep+(r.nomedeposito?' ('+r.nomedeposito+')':'');
-  else if(!c.conhecido) motivoFora='Prefixo sem legenda';
   else if(!c.considerar) motivoFora='Legenda: não considerar no NET';
   c.noNet=!motivoFora; c.motivoFora=motivoFora;
   return c;
@@ -258,10 +265,10 @@ function fechamento(mes){
   L.forEach(function(r){
     var c=avalia(r); r._c=c;
     if(r.logica===301) t.n301++; else t.n302++;
+    if(!c.conhecido && c.noNet){ semLegenda[c.prefixo]=(semLegenda[c.prefixo]||0)+1; }
     if(!c.noNet){
       var kf=c.motivoFora; fora[kf]=fora[kf]||{motivo:kf, p:0, g:0, n:0, pref:{}};
       fora[kf][r.logica===301?'p':'g']+=r.vl; fora[kf].n++; fora[kf].pref[c.prefixo]=1;
-      if(!c.conhecido){ semLegenda[c.prefixo]=(semLegenda[c.prefixo]||0)+1; }
       if(r.logica===301) t.f301++; else t.f302++;
       return;
     }
@@ -338,7 +345,7 @@ function renderPainel(){
     var F=st.F, varNet = ant ? F.net-ant.F.net : null, sl=Object.keys(F.semLegenda);
     var passos=
       passo('ok',1,'Base QRY410 importada', fmtInt.format(F.total)+' linhas · '+fmtInt.format(F.t.n301)+' da 301 · '+fmtInt.format(F.t.n302)+' da 302'+(st.per?' · dias '+st.per.ini+' a '+st.per.fim:''), B+'importar">Atualizar base</button>')
-      +passo(sl.length?'pend':'ok',2,'Prefixos classificados na legenda', sl.length?'Sem legenda: '+esc(sl.join(', '))+' — ficaram fora do NET':'Todos os prefixos do mês têm legenda', B+'legenda">Abrir legenda</button>')
+      +passo(sl.length?'pend':'ok',2,'Prefixos classificados na legenda', sl.length?'Sem legenda: '+esc(sl.join(', '))+' — entraram no NET; classifique na legenda':'Todos os prefixos do mês têm legenda', B+'legenda">Abrir legenda</button>')
       +passo(st.pend.length?'pend':'ok',3,'Fechamento conferido', st.pend.length?esc(st.pend.join(' · ')):'Sem pendências · NET de '+esc(brl(F.net)), B+'fechamento" data-sel="'+alvo+'">Ver fechamento</button>')
       +passo(st.ent.planilha?'ok':'todo',4,'Planilha da controladoria', st.ent.planilha?'Baixada em '+fmtDH(st.ent.planilha):'Ainda não baixada', '<button class="btn mini" type="button" data-baixar="'+alvo+'">⬇ Baixar</button>')
       +passo((st.ent.boletim||st.ent.pptx)?'ok':'todo',5,'Boletim e apresentação', (st.ent.boletim||st.ent.pptx)?'Gerado em '+fmtDH(st.ent.pptx||st.ent.boletim):'Ainda não gerados', B+'relatorio" data-sel="'+alvo+'">Abrir relatório</button>');
@@ -417,7 +424,7 @@ function renderFechamento(){
   if(!S.mesSel){ el.innerHTML='<div class="vazio"><h3>Importe a QRY410 do mês</h3><p>O fechamento é montado a partir da QRY410. Importe o arquivo do mês na aba <a href="#importar" data-goto="importar">Importar QRY410</a>.</p></div>'; return; }
   var F=fechamento(), m=S.meses[S.mesSel];
   var alerta = Object.keys(F.semLegenda).length
-    ? '<div class="alerta"><strong>Prefixos sem legenda:</strong> '+Object.keys(F.semLegenda).map(function(p){return esc(p)+' ('+F.semLegenda[p]+')';}).join(', ')+'. Ficaram <strong>fora do NET</strong> até serem classificados na aba <a href="#legenda" data-goto="legenda">Legenda</a>.</div>' : '';
+    ? '<div class="alerta"><strong>Prefixos sem legenda:</strong> '+Object.keys(F.semLegenda).map(function(p){return esc(p)+' ('+F.semLegenda[p]+')';}).join(', ')+'. Eles <strong>entraram no NET</strong> (como na tabela dinâmica), mas precisam ser classificados na aba <a href="#legenda" data-goto="legenda">Legenda</a>.</div>' : '';
   var corpo = F.linhas.map(function(o){
     return '<tr><td><span class="pref">'+esc(o.prefixo)+'</span></td><td>'+esc(o.legenda)+'</td>'
       +'<td class="n neg">'+(o.np?brl(o.p):'—')+'</td><td class="n pos">'+(o.ng?brl(o.g):'—')+'</td>'
@@ -431,7 +438,7 @@ function renderFechamento(){
     + kpi('k-perda','Perda · Lógica 301', brl(F.t.p), fmtInt.format(F.t.n301-F.t.f301)+' lançamento(s) no NET')
     + kpi('k-ganho','Ganho · Lógica 302', brl(F.t.g), fmtInt.format(F.t.n302-F.t.f302)+' lançamento(s) no NET')
     + kpi('k-net '+(F.net<0?'neg':'pos'),'NET do mês', brl(F.net), 'Ganho + Perda')
-    + kpi('k-fora','Fora do NET', fmtInt.format(F.t.f301+F.t.f302)+' linha(s)', 'depósito 21, motivos “não considerar” e sem legenda')
+    + kpi('k-fora','Fora do NET', fmtInt.format(F.t.f301+F.t.f302)+' linha(s)', 'depósito 21 e motivos “não considerar” da legenda')
     + '</div>'
     + alerta
     + '<div class="painel"><div class="painel-cab"><div><h3>Resumo por prefixo — '+esc(mesLabel(S.mesSel))+'</h3><p>Mesma visão da tabela dinâmica: Obs × Perda (301) / Ganho (302).</p></div>'
@@ -756,8 +763,8 @@ document.addEventListener('click', async function(e){
   }
   if((b=e.target.closest('[data-mais]'))){ S.filtro[b.dataset.mais].lim+=300; renderLogica(b.dataset.mais); return; }
   if(e.target.id==='btnLegAdd'){ CFG.legenda.push({id:'',legenda:'',setor:'CD',motivo:'',descricao:'',net:true}); salvaCfg(); renderLegenda(); var ins=document.querySelectorAll('.in-id'); if(ins.length) ins[ins.length-1].focus(); return; }
-  if(e.target.id==='btnLegPadrao'){ if(!confirm('Voltar a legenda para o padrão? Suas alterações na legenda serão perdidas.')) return; CFG.legenda=JSON.parse(JSON.stringify(LEGENDA_PADRAO)); salvaCfg(); render(); toast('Legenda restaurada.'); return; }
-  if((b=e.target.closest('[data-del]'))){ var l=CFG.legenda[+b.dataset.del]; if(!confirm('Remover o prefixo '+(l.id||'(vazio)')+' da legenda?')) return; CFG.legenda.splice(+b.dataset.del,1); salvaCfg(); render(); return; }
+  if(e.target.id==='btnLegPadrao'){ if(!confirm('Voltar a legenda para o padrão? Suas alterações na legenda serão perdidas.')) return; CFG.legenda=JSON.parse(JSON.stringify(LEGENDA_PADRAO)); CFG.removidos=[]; salvaCfg(); render(); toast('Legenda restaurada.'); return; }
+  if((b=e.target.closest('[data-del]'))){ var l=CFG.legenda[+b.dataset.del]; if(!confirm('Remover o prefixo '+(l.id||'(vazio)')+' da legenda?')) return; var idDel=String(l.id||'').trim().toUpperCase(); if(idDel && CFG.removidos.indexOf(idDel)===-1) CFG.removidos.push(idDel); CFG.legenda.splice(+b.dataset.del,1); salvaCfg(); render(); return; }
   if(e.target.id==='btnDepSalvar'){
     CFG.depositosFora=$('inDepFora').value.split(/[,;\s]+/).map(function(v){return parseInt(v,10);}).filter(function(v){return !isNaN(v);});
     salvaCfg(); render(); toast('Depósitos fora do NET: '+(CFG.depositosFora.join(', ')||'nenhum')+'.'); return;

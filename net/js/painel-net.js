@@ -35,7 +35,7 @@ var LEG_PADRAO = [
   {id:'LIT', legenda:'Ajuste Litigio', considerarNet:true}, {id:'AUD', legenda:'Auditoria KPMG', considerarNet:true},
   {id:'AIP', legenda:'Inventário Pontual', considerarNet:true}, {id:'ADE', legenda:'Auditorias', considerarNet:true},
   {id:'AIC', legenda:'Inventário de Curvas', considerarNet:true}, {id:'AIT', legenda:'Inventario de Transitorios', considerarNet:true},
-  {id:'AII', legenda:'Inventário de Insumos', considerarNet:false},
+  {id:'AII', legenda:'Inventário de Insumos', considerarNet:false}, {id:'ARR', legenda:'Ajuste Saldo Reversa', considerarNet:true},
   {id:'SALDO INCLUIDO INDEVIDAMENTE', legenda:'Saldo incluído indevidamente via NF', considerarNet:false}
 ];
 var LEG_KEY = 'ldm-net-leg410';
