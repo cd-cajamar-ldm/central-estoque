@@ -230,6 +230,8 @@ function criaUI(){
   document.body.appendChild(ui);
 }
 
+/* true enquanto ainda não iniciou ou está baixando/enviando (o app espera antes de importar sozinho) */
+N.ocupado = function(){ return !cfg || ocupado; };
 N.iniciar = function(c){
   if(cfg) return;
   cfg = c; (c.stores || []).forEach(function(d, i){ if(typeof d === 'string') d = { nome: d }; DEFS[d.nome] = d; c.stores[i] = d.nome; });
