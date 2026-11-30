@@ -898,7 +898,8 @@ function irTransPainelSetorReport(g){
       <tbody>${linhas.map(p=>temData ? `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
         <td class="desc">${irEsc(irTransNome(p.x1))}</td>
-        ${cols.map(l=>`<td class="num ${p.cel[l]?(irTransDentroDoPrazo(l)?'ok':'atraso'):''}">${p.cel[l]?irFmtInt(p.cel[l]):'0'}</td>`).join('')}
+        ${cols.map(l=>`<td class="num ${p.cel[l]?(irTransDentroDoPrazo(l)?'ok':'atraso'):''}">${p.cel[l]
+          ? `${irFmtInt(p.cel[l])}<span class="rp-cel-valor">${irFmtMoney(p.celValor[l]||0)}</span>` : '0'}</td>`).join('')}
         <td class="num valor">${irFmtMoney(p.valor)}</td>
       </tr>` : `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
@@ -908,7 +909,8 @@ function irTransPainelSetorReport(g){
       </tr>`).join('')}</tbody>
       <tfoot><tr>
         ${temData ? `<td colspan="2">Total ${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</td>
-        ${cols.map(l=>`<td class="num">${totCol[l]?irFmtInt(totCol[l]):'0'}</td>`).join('')}
+        ${cols.map(l=>`<td class="num">${totCol[l]
+          ? `${irFmtInt(totCol[l])}<span class="rp-cel-valor">${irFmtMoney(totValFaixa[l]||0)}</span>` : '0'}</td>`).join('')}
         <td class="num valor">${irFmtMoney(g.valor)}</td>`
           : `<td>Total ${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</td><td></td>
         <td class="num">${irFmtInt(g.qtd)}</td>
