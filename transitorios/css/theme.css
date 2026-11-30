@@ -1143,6 +1143,22 @@ table.rp-setor-table td.num .rp-cel-valor{ display:block; font-size:9px; font-we
 table.rp-setor-table tfoot td{ padding:5px 6px; font-weight:800; background:#F4F5F7; font-variant-numeric:tabular-nums; }
 table.rp-setor-table tfoot td .rp-cel-valor{ font-weight:700; color:#6B7280; }
 table.rp-setor-table tfoot td.valor{ text-align:right; }
+/* Célula com detalhe por item no hover — só na tela, não no e-mail estático. */
+table.rp-setor-table td.rp-cel-tip{ cursor:help; text-decoration:underline dotted #C9CDDB; text-underline-offset:3px; }
+
+/* Painel flutuante com o detalhe de itens de uma célula da tabela de
+   transitórios (hover/foco em td.rp-cel-tip). Único elemento, reposicionado
+   a cada hover — sempre claro, igual ao resto do relatório. */
+.rp-celtip{ position:absolute; z-index:500; background:#fff; border:1px solid #E4E7EE; border-radius:10px;
+  box-shadow:0 14px 34px -14px rgba(0,26,114,.35); padding:10px 12px; font-size:11px; color:#1D1F2A;
+  max-width:440px; opacity:0; pointer-events:none; transition:opacity .12s ease; color-scheme:light; }
+.rp-celtip.show{ opacity:1; }
+.rp-celtip-tit{ font-weight:800; font-size:11px; color:#001A72; margin-bottom:6px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap; }
+.rp-celtip-tab{ border-collapse:collapse; width:100%; }
+.rp-celtip-tab thead th{ text-align:left; font-size:9.5px; text-transform:uppercase; color:#8A90A3; background:transparent; font-weight:700; padding:2px 10px 4px 0; white-space:nowrap; cursor:default; }
+.rp-celtip-tab th.num, .rp-celtip-tab td.num{ text-align:right; }
+.rp-celtip-tab td{ padding:2px 10px 2px 0; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.rp-celtip-mais{ margin-top:4px; font-size:10px; color:#8A90A3; }
 
 /* ============================================================
    Tema "Projetos" — só na aba de Divergências.
