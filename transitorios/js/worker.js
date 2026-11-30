@@ -223,7 +223,8 @@ async function runPipeline390({buf390}){
   const estoqueLinhas = linhas.map(l=>{
     const velho = estoqueAnterior.get(l.local);
     return Object.assign({}, l, {
-      porDia: (velho && velho.porDia) || {}, porDiaValor: (velho && velho.porDiaValor) || {}
+      porDia: (velho && velho.porDia) || {}, porDiaValor: (velho && velho.porDiaValor) || {},
+      itensDia: (velho && velho.itensDia) || {}
     });
   });
   const semClasse = estoqueLinhas.filter(l=>!l.clal).length;
@@ -285,13 +286,20 @@ async function runPipeline160({buf160}){
         clal: fl.clal || '', predio: fl.predio || '', log:'',
         // Só usada quando o endereço é NOVO pra 390 (ver fallback abaixo) — porDia
         // guarda peças E valor porque o gráfico de acúmulo por idade é em reais.
-        qtd:0, valor:0, itens:0, porLog:{}, porDia:{}, porDiaValor:{}, _itens:new Set()};
+        // itensDia é a mesma quebra por dia, só que também por item — é o que
+        // alimenta o detalhe "quais itens" ao passar o mouse na célula da tabela.
+        qtd:0, valor:0, itens:0, porLog:{}, porDia:{}, porDiaValor:{}, itensDia:{}, _itens:new Set()};
       porLocal.set(local, g);
     }
     g.qtd += qtd; g.valor += valor;
     if(dia){
       g.porDia[dia] = (g.porDia[dia] || 0) + qtd;
       g.porDiaValor[dia] = (g.porDiaValor[dia] || 0) + valor;
+      if(item){
+        if(!g.itensDia[dia]) g.itensDia[dia] = {};
+        const gi = g.itensDia[dia][item] || (g.itensDia[dia][item] = {qtd:0, valor:0});
+        gi.qtd += qtd; gi.valor += valor;
+      }
     }
     const lg = (f && f.log) || 'S/CAD';
     g.porLog[lg] = (g.porLog[lg] || 0) + qtd;
@@ -304,7 +312,7 @@ async function runPipeline160({buf160}){
   const linhas = [];
   for(const [local, g] of porLocal){
     const baseRow = base.get(local);
-    if(baseRow){ linhas.push(Object.assign({}, baseRow, {porDia: g.porDia, porDiaValor: g.porDiaValor})); continue; }
+    if(baseRow){ linhas.push(Object.assign({}, baseRow, {porDia: g.porDia, porDiaValor: g.porDiaValor, itensDia: g.itensDia})); continue; }
     g.itens = g._itens.size; delete g._itens;
     linhas.push(g);
   }
@@ -312,7 +320,7 @@ async function runPipeline160({buf160}){
   // zera a data — ela é foto do dia, saldo sem movimento recente não tem o que mostrar.
   for(const [local, baseRow] of base){
     if(porLocal.has(local)) continue;
-    linhas.push(Object.assign({}, baseRow, {porDia:{}, porDiaValor:{}}));
+    linhas.push(Object.assign({}, baseRow, {porDia:{}, porDiaValor:{}, itensDia:{}}));
   }
   const semClasse = linhas.filter(l=>!l.clal).length;
   const semBase390 = linhas.filter(l=>!l.clal && Object.keys(l.porDia).length>0).length;

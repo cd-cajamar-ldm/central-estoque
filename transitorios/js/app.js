@@ -452,6 +452,66 @@ function irTransIdade(locais){
   }
   return {faixas:r, valores:v, comData, semDataQtd, semDataValor};
 }
+// Quais itens compõem cada faixa de idade de um grupo de endereços — é o detalhe
+// que aparece ao passar o mouse em cima do número na tabela de transitórios.
+// Só existe pra endereço que a QRY0160 viu (itensDia vem de lá); peças sem
+// essa origem (ex.: só na 390) não têm item individual pra mostrar.
+function irTransItensFaixa(locais){
+  const hoje = Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00');
+  const porFaixa = {};
+  for(const l of locais){
+    const id = l.itensDia || {};
+    for(const dia in id){
+      const f = irTransFaixa(dia, hoje);
+      const diasParado = Math.round((hoje - Date.parse(dia+'T00:00:00')) / 86400000);
+      if(!porFaixa[f]) porFaixa[f] = new Map();
+      const mapa = porFaixa[f];
+      for(const item in id[dia]){
+        const v = id[dia][item];
+        if(!mapa.has(item)) mapa.set(item, {item, qtd:0, valor:0, diasParado:0});
+        const x = mapa.get(item);
+        x.qtd += v.qtd; x.valor += v.valor;
+        x.diasParado = Math.max(x.diasParado, diasParado);
+      }
+    }
+  }
+  const out = {};
+  for(const f in porFaixa) out[f] = Array.from(porFaixa[f].values()).sort((a,b)=>b.valor-a.valor);
+  return out;
+}
+// Painel flutuante com o detalhe de itens de uma célula — criado uma vez e
+// reaproveitado a cada hover, pra não inflar o HTML da tabela com um popup por célula.
+function irTransCelTip(ev, idx){
+  const d = (IR._transTip||[])[idx];
+  if(!d || !d.itens || !d.itens.length) return;
+  let el = document.getElementById('transCelTip');
+  if(!el){ el = document.createElement('div'); el.id = 'transCelTip'; el.className = 'rp-celtip'; document.body.appendChild(el); }
+  const MOSTRAR = 12;
+  const linhas = d.itens.slice(0, MOSTRAR).map(it=>{
+    const info = irItemInfo(it.item);
+    const nome = (info && info.descricao) || '';
+    return `<tr><td class="mono">${irEsc(it.item)}</td><td>${irEsc(nome)}</td>
+      <td class="num">${irFmtInt(it.qtd)}</td><td class="num">${irFmtMoney(it.valor)}</td>
+      <td class="num">${irFmtInt(it.diasParado)} d</td></tr>`;
+  }).join('');
+  const resto = d.itens.length > MOSTRAR ? `<div class="rp-celtip-mais">+ ${irFmtInt(d.itens.length - MOSTRAR)} item(ns)</div>` : '';
+  el.innerHTML = `<div class="rp-celtip-tit">${irEsc(d.local || '(vazio)')} · ${irEsc(d.faixa)}</div>
+    <table class="rp-celtip-tab"><thead><tr><th>Item</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num">Parado</th></tr></thead>
+    <tbody>${linhas}</tbody></table>${resto}`;
+  el.classList.add('show');
+  const rect = ev.currentTarget.getBoundingClientRect();
+  el.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+  el.style.left = (rect.left + window.scrollX) + 'px';
+  requestAnimationFrame(()=>{
+    const w = el.offsetWidth, limite = window.scrollX + document.documentElement.clientWidth - 8;
+    const left = rect.left + window.scrollX;
+    if(left + w > limite) el.style.left = Math.max(8, limite - w) + 'px';
+  });
+}
+function irTransCelTipOff(){
+  const el = document.getElementById('transCelTip');
+  if(el) el.classList.remove('show');
+}
 /* Barrinhas de valor acumulado por idade, acima de cada tabela. A pergunta é
    "quanto dinheiro está represado em cada faixa" — e a resposta em barra se lê
    antes da tabela, que é onde estão os detalhes. */
@@ -846,8 +906,11 @@ function irTransPainelSetor(g, logs){
    boletim — formato "E": vai direto do KPI pra tabela D0-D+7, sem gráfico, sem
    campo editável, sem a coluna de duplicidade (é diagnóstico de tela, não de
    relatório). Setor por setor, mais denso, cabe mais gente por rolada. */
-function irTransPainelSetorReport(g){
+function irTransPainelSetorReport(g, classe){
   const temData = irTransTemData();
+  // O hover com o detalhe por item só existe na tela (rp-tela) — no e-mail,
+  // que é HTML estático sem o JS do app, não tem como abrir o popup.
+  const interativo = classe === 'rp-tela';
   const porPrefixo = new Map();
   for(const l of g.locais){
     const chave = irTransChave(l);
@@ -861,6 +924,7 @@ function irTransPainelSetorReport(g){
   for(const p of linhas){
     const id = irTransIdade(p.locais);
     p.cel = id.faixas; p.celValor = id.valores;
+    if(interativo) p.itensFaixa = irTransItensFaixa(p.locais);
     for(const f of cols) totValFaixa[f] = (totValFaixa[f]||0) + (id.valores[f]||0);
   }
   const totCol = {};
@@ -898,8 +962,16 @@ function irTransPainelSetorReport(g){
       <tbody>${linhas.map(p=>temData ? `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
         <td class="desc">${irEsc(irTransNome(p.x1))}</td>
-        ${cols.map(l=>`<td class="num ${p.cel[l]?(irTransDentroDoPrazo(l)?'ok':'atraso'):''}">${p.cel[l]
-          ? `${irFmtInt(p.cel[l])}<span class="rp-cel-valor">${irFmtMoney(p.celValor[l]||0)}</span>` : '0'}</td>`).join('')}
+        ${cols.map(l=>{
+          if(!p.cel[l]) return `<td class="num">0</td>`;
+          let tip = '';
+          if(interativo && p.itensFaixa && p.itensFaixa[l] && p.itensFaixa[l].length){
+            const idx = IR._transTip.push({local:p.x1, faixa:l, itens:p.itensFaixa[l]}) - 1;
+            tip = ` tabindex="0" onmouseenter="irTransCelTip(event,${idx})" onmouseleave="irTransCelTipOff()" onfocus="irTransCelTip(event,${idx})" onblur="irTransCelTipOff()"`;
+          }
+          return `<td class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}${tip?' rp-cel-tip':''}"${tip}>${
+            irFmtInt(p.cel[l])}<span class="rp-cel-valor">${irFmtMoney(p.celValor[l]||0)}</span></td>`;
+        }).join('')}
         <td class="num valor">${irFmtMoney(p.valor)}</td>
       </tr>` : `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
@@ -1168,6 +1240,8 @@ function irRenderTransIndicadores(){
    montagem (hero com KPIs, locais ofensores, um bloco por setor). `classe` troca só
    a largura: rp-page-wide é a folha fixa da imagem; rp-tela se adapta à janela. */
 function irTransBoletimHtml(classe){
+  // Zera a cada render pra não acumular detalhe de tabelas antigas na memória.
+  if(classe === 'rp-tela') IR._transTip = [];
   const c = irTransCalc();
   const m = IR.est390Meta || {};
   const setores = c.lista.filter(g=>g.setor && g.setor!=='IGN');
@@ -1195,7 +1269,7 @@ function irTransBoletimHtml(classe){
             armazenagem normal —, dezenas de milhares de endereços que não são
             transitório e afogariam o relatório. Ele continua visível na tela,
             que é onde se resolve o cadastro. */''}
-      ${setores.map(g=>irTransPainelSetorReport(g)).join('')}
+      ${setores.map(g=>irTransPainelSetorReport(g, classe)).join('')}
       <p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é acumulativo: sete dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>
     </div>
   </div>`
