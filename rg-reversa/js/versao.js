@@ -1,3 +1,3 @@
 /* Versão do RG Reversa — SOBE A CADA ALTERAÇÃO (veja rg-reversa/CLAUDE.md).
    Aparece no rodapé do dashboard e do coletor e é o que o aviso "Nova versão disponível" compara. */
-window.RG_VERSAO = { n: 32, data: '28/11/2026 12:00' };
+window.RG_VERSAO = { n: 33, data: '30/11/2026 15:00' };

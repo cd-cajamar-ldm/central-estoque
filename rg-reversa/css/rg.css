@@ -509,4 +509,12 @@ button.rv-tile-btn:hover{ background:var(--surface2); }
 .rgx-hm td{ height:26px; border-radius:5px; text-align:center; color:#fff; font-weight:700; }
 .rgx-hm td.l{ background:none; color:var(--ink); text-align:left; font-weight:700; width:44px; }
 .rgx-hm td.z{ background:#eceef5; color:#9aa0b3; font-weight:600; }
-.rgx-hm td.p{ background:#fde6df; color:#C83812; }
+.rgx-hm td.p{ background:rgba(254,80,0,.14); color:#C83812; }
+
+/* filtros em lista + linha do tempo de pausas */
+.rgx-pbar{ display:flex; flex-wrap:wrap; gap:10px 12px; align-items:flex-end; margin-bottom:12px; }
+.rgx-sel{ display:flex; flex-direction:column; gap:4px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); }
+.rgx-sel select,.rgx-sel input[type=date]{ border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:9px; padding:7px 10px; font:600 12.5px 'Inter',sans-serif; min-width:130px; width:auto; text-transform:none; letter-spacing:0; }
+.rgx-dia{ display:flex; gap:4px; align-items:center; }
+.rgx-dia .pl{ padding:6px 10px; }
+.rgx-tl{ width:100%; height:auto; display:block; margin-top:14px; }
