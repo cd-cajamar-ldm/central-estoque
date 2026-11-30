@@ -1449,7 +1449,7 @@ function svgTempo(E,P,ate){
   return '<svg class="rgx-tl" viewBox="0 0 1140 108">'+s2+'</svg>';
 }
 function opcoes(lista,atual){ return lista.map(function(x){ return '<option value="'+x[0]+'"'+(String(atual)===String(x[0])?' selected':'')+'>'+x[1]+'</option>'; }).join(''); }
-function selF(rot,f,lista,atual,num){ return '<label class="rgx-sel">'+rot+'<select '+(num?'data-fn':'data-f')+'="'+f+'">'+opcoes(lista,atual)+'</select></label>'; }
+function selF(rot,f,lista,atual,num){ return '<label class="rgx-sel"><span>'+rot+'</span><select '+(num?'data-fn':'data-f')+'="'+f+'">'+opcoes(lista,atual)+'</select></label>'; }
 /* tudo da parte "Tempo parado" e "Tendência" da aba Produtividade */
 function blocoOciosidade(){
   var RP=rangePer(), g=S.pGrp, ser=S.pSer;
@@ -1462,12 +1462,12 @@ function blocoOciosidade(){
   /* --- filtros (listas) --- */
   var PRE=[['hoje','Hoje'],['ontem','Ontem'],['7d','Últimos 7 dias'],['30d','Últimos 30 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Todo o período'],['custom','De–até']];
   var barra='<div class="rgx-pbar">'+selF('Período','pAt',PRE,S.pAt)+
-    (S.pAt==='custom'?'<label class="rgx-sel">De<input type="date" id="pDe" value="'+isoDia(RP.de)+'"></label><label class="rgx-sel">Até<input type="date" id="pAte" value="'+isoDia(RP.ate)+'"></label>':'')+
-    selF('Agrupar por','pGrp',[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']],g)+
+    (S.pAt==='custom'?'<label class="rgx-sel"><span>De</span><input type="date" id="pDe" value="'+isoDia(RP.de)+'"></label><label class="rgx-sel"><span>Até</span><input type="date" id="pAte" value="'+isoDia(RP.ate)+'"></label>':'')+
+    selF('Por','pGrp',[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']],g)+
     selF('Ver','pSer',[['mov','Movimentação'],['rg','Criação de RG']],ser)+
-    selF('Parado a partir de','pLim',[[10,'10 minutos'],[15,'15 minutos'],[30,'30 minutos']],S.pLim)+
-    selF('Comparar com','pCmp',[['ant','Dia anterior'],['media','Média do dia da semana'],['melhor','Melhor dia']],S.pCmp)+
-    '<label class="rgx-sel">Dia analisado<span class="rgx-dnav"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label></div>';
+    selF('Parado após','pLim',[[10,'10 min'],[15,'15 min'],[30,'30 min']],S.pLim)+
+    selF('Vs','pCmp',[['ant','Dia anterior'],['media','Média do mesmo dia'],['melhor','Melhor dia']],S.pCmp)+
+    '<label class="rgx-sel"><span>Dia</span><span class="rgx-dnav"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label></div>';
   /* --- fim dos dados (horas depois do último registro não contam como paradas) --- */
   var ate=1440, agora=new Date();
   if(dia===hoje0()) ate=Math.min(ate,agora.getHours()*60+agora.getMinutes());
@@ -1512,9 +1512,13 @@ function blocoOciosidade(){
   var tilesTend='<div class="rv-faixa" style="margin-top:14px">'+tl('RGs criados',TR)+tl('Movimentações',TM)+'</div>';
   var tendHtml=tilesTend+'<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('RGs criados por '+grupoNome(g)+' · últimos 7')+(TR.sr.length?TR.graf:'<div class="rgx-ok">Sem RGs no período</div>')+'</div><div class="panel">'+h3('Movimentações por '+grupoNome(g)+' · últimos 7')+(TM.sr.length?TM.graf:'<div class="rgx-ok">Sem movimentações no período</div>')+'</div></div>';
   var calor='<div class="panel" style="margin-top:14px">'+h3('Mapa de calor · horas × dias · '+nome)+(semHora?'<div class="rv-aviso"><strong>Hora do RG:</strong> importe a QRY0100 de novo para ver a criação por hora.</div>':pCalor(mp,ser))+'</div>';
-  return barra+diaHtml+tendHtml+calor;
+  return { barra:barra, corpo:diaHtml+tendHtml+calor };
 }
 
+function heroProd(barra,R){
+  return '<div class="rv-hero rgx-hero-p"><div class="rv-hero-in"><div class="rv-marca"><img src="brand/Logo_LDM_icon.png" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
+    '<div class="rv-hero-row"><div><h2>Produtividade da equipe</h2><span class="rgx-sub">Tempo parado, ritmo de criação de RG e de movimentação · dados até '+dataHoraBR(R.ultima)+'</span></div></div>'+barra+'</div></div>';
+}
 function vProd(){
   if(!S.mov.length) return '<div class="panel rgx-vazio"><div class="rgx-vazio-ic">🔀</div><h3>'+(leitura()?'Ainda não há movimentações importadas':'Falta importar a QRY0110')+'</h3><button class="btn btn-orange so-editor" data-act="tab" data-tab="importacao">Importar relatórios</button></div>';
   if(!S.est && !S.rgs.length) return semDados('a QRY0100 e a QRY0390');
@@ -1566,12 +1570,13 @@ function vProd(){
       ],C.pend) : '<div class="rgx-ok">Tudo o que foi bipado já aparece na QRY0110</div>')+
       '<div class="rgx-mt-nota">Só conta bipagem anterior ao último movimento importado ('+dataHoraBR(R.ultima)+'). Importe a QRY0110 de novo para conferir as mais novas.</div>';
   }
-  return '<div class="rgx-mt-nota" style="margin:0 0 4px">Movimentações até '+dataHoraBR(R.ultima)+' · período: <b>'+esc(rotPer())+'</b></div>'+blocoOciosidade()+tiles+
+  var B=blocoOciosidade();
+  return heroProd(B.barra,R)+'<div class="rv-body rgx-body rgx-body-p">'+B.corpo+tiles+
     '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Movimentações por dia')+pBarrasDia(R)+'</div><div class="panel">'+h3('Horário de pico')+pBarrasHora(R)+'</div></div>'+
     '<div class="panel" style="margin-top:14px">'+h3('Ranking da equipe')+rank+'</div>'+
     '<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('Fila da triagem')+fila+'</div><div class="panel">'+h3('Do RG criado até armazenado')+lead+'</div></div>'+
     '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Retrabalho')+retr+'</div><div class="panel">'+h3('Locais mais movimentados')+dest+'</div></div>'+
-    '<div class="panel" style="margin-top:14px">'+h3('Conferência com o coletor')+conf+'</div>';
+    '<div class="panel" style="margin-top:14px">'+h3('Conferência com o coletor')+conf+'</div></div>';
 }
 
 /* ---------- painel lateral do local ---------- */
