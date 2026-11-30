@@ -1467,7 +1467,7 @@ function blocoOciosidade(){
     selF('Ver','pSer',[['mov','Movimentação'],['rg','Criação de RG']],ser)+
     selF('Parado a partir de','pLim',[[10,'10 minutos'],[15,'15 minutos'],[30,'30 minutos']],S.pLim)+
     selF('Comparar com','pCmp',[['ant','Dia anterior'],['media','Média do dia da semana'],['melhor','Melhor dia']],S.pCmp)+
-    '<label class="rgx-sel">Dia analisado<span class="rgx-dia"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label></div>';
+    '<label class="rgx-sel">Dia analisado<span class="rgx-dnav"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label></div>';
   /* --- fim dos dados (horas depois do último registro não contam como paradas) --- */
   var ate=1440, agora=new Date();
   if(dia===hoje0()) ate=Math.min(ate,agora.getHours()*60+agora.getMinutes());
