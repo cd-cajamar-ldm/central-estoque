@@ -39,7 +39,7 @@ var S = {
   rgs:[], est:null, mult:null, preco:null, hist:[], mov:[], tab:'painel', D:null, ocupado:'', user:'', stamps:{}, nuvem:{ estado:'', msg:'' },
   movs:null, movsBusy:false, movsErro:'',
   mistos:null, mistosBusy:false, mistosErro:'', mistosAuto:false, fMisQ:'', fMisFx:-1,
-  pAt:'30d', pDe:'', pAte:'', pGrp:'dia', pCmp:'media', pDia:null, pSer:'rg', colMov:null, colBusy:false, colErro:'',
+  pAt:'7d', pDe:'', pAte:'', pGrp:'dia', pCmp:'media', pDia:null, pSer:'mov', pLim:15, colMov:null, colBusy:false, colErro:'',
   fm:{ de:'', ate:'', st:'pend', q:'' }, lim:{}, sort:{},
   col:null,
   classe:'', ritmo:null, anima:true, q:'', fClassif:'', fOper:'', cobModo:'sem', cobQ:'', cobLocal:'', cobFaixa:''
@@ -146,6 +146,7 @@ function leArquivo(file){
 }
 /* hora (0–23) em que o RG foi criado; o minuto da QRY0100 vem com defeito, a hora não. null se o arquivo só tem a data. */
 function horaDe(v){ var t=parseData(v); if(t==null) return null; var d=new Date(t); return (d.getHours()===0 && d.getMinutes()===0 && d.getSeconds()===0) ? null : d.getHours(); }
+function minDe(v){ var t=parseData(v); if(t==null) return null; var d=new Date(t); return (d.getHours()===0 && d.getMinutes()===0 && d.getSeconds()===0) ? null : d.getMinutes(); }
 function montaRgs(a){
   var c=function(n){ return a.h.indexOf(n); };
   var ix={ dt:c('data criacao'), filial:c('filial geracao'), oper:c('operador'), tipo:c('tipo de geracao'), rg:c('numero rg'),
@@ -158,7 +159,7 @@ function montaRgs(a){
     out.push({
       rg:rg,
       /* Só o dia: na QRY0100 o horário vem com defeito (o minuto repete a hora). */
-      dt:soDia(parseData(g(l,ix.dt))), h:horaDe(g(l,ix.dt)),
+      dt:soDia(parseData(g(l,ix.dt))), h:horaDe(g(l,ix.dt)), mi:minDe(g(l,ix.dt)),
       filial:cod(g(l,ix.filial)), oper:String(g(l,ix.oper)||'').trim(), tipo:String(g(l,ix.tipo)||'').trim(),
       item:cod(g(l,ix.item)), ean:cod(g(l,ix.ean)), preco:num(g(l,ix.preco)),
       entrega:cod(g(l,ix.entrega)), inst:cod(g(l,ix.inst)), nr:cod(g(l,ix.nr)),
@@ -1010,9 +1011,9 @@ function vEstoque(){
   var ativos='';
   if(S.cobLocal) ativos+='<button type="button" class="chip active" data-act="tira-local">'+esc(descLocal(S.cobLocal))+' ✕</button>';
   if(S.cobFaixa!=='') ativos+='<button type="button" class="chip active" data-act="tira-faixa">'+FAIXAS[+S.cobFaixa][2]+' ✕</button>';
-  return '<div class="panel"><div class="rgx-chips">'+
-      chip('sem','Sem RG',D.cov.filter(function(c){ return c.semRg; }).length)+chip('ok','100% RG',D.cov.filter(function(c){ return c.saldo && !c.semRg; }).length)+chip('rgsem','RG sem saldo',D.cov.filter(function(c){ return c.rgSemSaldo; }).length)+chip('todos','Tudo',D.cov.length)+ativos+'</div>'+
-    '<div class="filter-bar"><input type="text" id="fCobQ" placeholder="Item, EAN, descrição ou local" value="'+esc(S.cobQ)+'">'+
+  var cobOps=[['sem','Sem RG · '+int(D.cov.filter(function(c){ return c.semRg; }).length)],['ok','100% RG · '+int(D.cov.filter(function(c){ return c.saldo && !c.semRg; }).length)],['rgsem','RG sem saldo · '+int(D.cov.filter(function(c){ return c.rgSemSaldo; }).length)],['todos','Tudo · '+int(D.cov.length)]];
+  return '<div class="panel">'+(ativos?'<div class="rgx-chips">'+ativos+'</div>':'')+
+    '<div class="filter-bar"><select data-f="cobModo">'+opcoes(cobOps,S.cobModo)+'</select><input type="text" id="fCobQ" placeholder="Item, EAN, descrição ou local" value="'+esc(S.cobQ)+'">'+
       '<select data-f="cobLocal">'+opt('','Todos os locais',S.cobLocal)+locais.map(function(l){ return opt(l.local,l.localDesc+' · '+int(l.semRg),S.cobLocal); }).join('')+'</select>'+
       '<button class="btn btn-primary" data-act="exporta-cov">Exportar Excel</button></div>'+
     '<div class="rgx-resumo"><span><b>'+int(lista.length)+'</b> linhas</span><span><b>'+int(lista.reduce(function(s,c){ return s+c.saldo; },0))+'</b> un em saldo</span><span><b>'+int(lista.reduce(function(s,c){ return s+c.semRg; },0))+'</b> sem RG</span></div>'+
@@ -1042,8 +1043,8 @@ function vRgs(){
   if(!S.rgs.length) return semDados('QRY0100');
   var D=S.D, lista=rgsFiltrados();
   var chip=function(v,rot,nn){ return '<button type="button" class="chip'+(S.fClassif===v?' active':'')+'" data-act="f-classif" data-c="'+esc(v)+'">'+esc(rot)+' · '+int(nn)+'</button>'; };
-  return '<div class="panel"><div class="rgx-chips">'+chip('','Todos',D.abertos.length)+D.classif.map(function(o){ return chip(o.nome,o.nome,o.n); }).join('')+'</div>'+
-    '<div class="filter-bar"><input type="text" id="fQ" placeholder="RG, item, EAN, descrição, local ou operador" value="'+esc(S.q)+'">'+
+  return '<div class="panel">'+
+    '<div class="filter-bar"><select data-f="fClassif"><option value="">Todas as classificações · '+int(D.abertos.length)+'</option>'+D.classif.map(function(o){ return '<option value="'+esc(o.nome)+'"'+(S.fClassif===o.nome?' selected':'')+'>'+esc(o.nome)+' · '+int(o.n)+'</option>'; }).join('')+'</select><input type="text" id="fQ" placeholder="RG, item, EAN, descrição, local ou operador" value="'+esc(S.q)+'">'+
       '<select data-f="fOper">'+opt('','Todos os operadores',S.fOper)+D.ops.map(function(o){ return opt(o.oper,operNome(o.oper)+' · '+int(o.n),S.fOper); }).join('')+'</select>'+
       '<button class="btn btn-primary" data-act="exporta-rgs">Exportar Excel</button></div>'+
     '<div class="rgx-resumo"><span><b>'+int(lista.length)+'</b> RGs</span><span><b>'+reais(lista.reduce(function(s,r){ return s+precoRg(r); },0))+'</b></span></div>'+
@@ -1133,8 +1134,7 @@ function listaMisto(M){
     return '<button type="button" class="rgx-ml" data-act="local" data-l="'+esc(r.local)+'"'+tip(r.desc,int(r.dias)+' dias em misto'+(r.origem==='estimado'?' (estimado)':''),int(r.semRg)+' un sem RG · '+int(r.rgs)+' RGs')+'><span>'+esc(r.desc)+'</span><b style="color:'+c+'">'+int(r.dias)+' d</b><em>'+(r.origem==='estimado'?'est.':'')+'</em></button>';
   }).join('') || '<div class="rgx-ok" style="padding:18px">Nenhum local encontrado</div>';
   return reg+
-    '<div class="rgx-chips" style="margin-top:12px">'+chip(-1,'Todos',tot)+MISTO_FX.map(function(f,i){ return chip(i,f[2],M.faixas[i]); }).join('')+'</div>'+
-    '<div class="filter-bar" style="margin-top:8px"><input type="text" id="misQ" placeholder="Buscar local" value="'+esc(S.fMisQ)+'"><button class="btn btn-primary" data-act="mis-xlsx">Baixar Excel</button></div>'+
+    '<div class="filter-bar" style="margin-top:12px"><select data-fn="fMisFx"><option value="-1"'+(S.fMisFx<0?' selected':'')+'>Todas as faixas · '+int(tot)+'</option>'+MISTO_FX.map(function(f,i){ return '<option value="'+i+'"'+(S.fMisFx===i?' selected':'')+'>'+esc(f[2])+' · '+int(M.faixas[i])+'</option>'; }).join('')+'</select><input type="text" id="misQ" placeholder="Buscar local" value="'+esc(S.fMisQ)+'"><button class="btn btn-primary" data-act="mis-xlsx">Baixar Excel</button></div>'+
     '<div class="rgx-ml-wrap"><div class="rgx-ml-cab"><span>Local</span><span>Tempo</span><span></span></div>'+linhas+'</div>'+
     '<div class="rgx-mt-nota">'+int(lista.length)+' de '+int(tot)+' locais · do mais antigo para o mais novo'+(M.est?' · "est." = data estimada':'')+'</div>';
 }
@@ -1380,64 +1380,138 @@ function pCalor(mp,ser){
   }
   return t+'</table></div>';
 }
-/* tudo da parte "Ociosidade" e "Tendência" da aba Produtividade */
+/* ----- tempo parado (minutos) ----- */
+var AZUL='#001A72', LARANJA='#FE5000', VERMELHO='#C83812', CINZA='#E8EBF3';
+var SEGS=[[480,720],[840,1080]]; /* 8h–12h e 14h–18h, em minutos */
+function fmtMin(m){ m=Math.round(m); if(m<60) return m+' min'; var h=Math.floor(m/60), r=m%60; return h+' h'+(r?' '+d2(r)+' min':''); }
+function hm(m){ m=Math.round(m); return d2(Math.floor(m/60))+':'+d2(m%60); }
+/* o minuto da QRY0100 só vale se a maioria dos RGs tem minuto diferente da hora (o arquivo antigo repetia a hora no minuto) */
+function minutoOk(){
+  var tot=0, dif=0; S.rgs.forEach(function(r){ if(r.h!=null && r.mi!=null){ tot++; if(r.mi!==r.h) dif++; } });
+  return tot>=20 && dif/tot>0.5;
+}
+/* eventos do dia: minutos desde 00:00 (movimentação) ou, na criação, minutos (se o arquivo tem o minuto) ou só as horas */
+function eventosDia(ser,dia){
+  if(ser==='mov') return { modo:'min', ev:S.mov.filter(function(m){ return soDia(m.t)===dia; }).map(function(m){ var d=new Date(m.t); return d.getHours()*60+d.getMinutes()+d.getSeconds()/60; }).sort(function(x,y){ return x-y; }) };
+  var rs=S.D.rgs.filter(function(r){ return r.dt===dia && r.h!=null; });
+  if(minutoOk()) return { modo:'min', ev:rs.map(function(r){ return r.h*60+(r.mi||0); }).sort(function(x,y){ return x-y; }) };
+  var hr=new Array(24).fill(0); rs.forEach(function(r){ hr[r.h]++; });
+  return { modo:'hora', hr:hr, ev:[] };
+}
+function pausasMin(ev,ate,lim){
+  var pausas=[], consid=0;
+  SEGS.forEach(function(sg){
+    var a=sg[0], b=Math.min(sg[1],ate); if(b<=a) return;
+    consid+=b-a;
+    var prev=a;
+    ev.forEach(function(e){ if(e<a || e>b) return; if(e-prev>lim) pausas.push({ ini:prev, fim:e, min:e-prev }); prev=e; });
+    if(b-prev>lim) pausas.push({ ini:prev, fim:b, min:b-prev });
+  });
+  var parado=pausas.reduce(function(t,x){ return t+x.min; },0);
+  return { pausas:pausas, consid:consid, parado:parado, prod:consid-parado };
+}
+function pausasHora(hr,ate){
+  var pausas=[], consid=0;
+  SEGS.forEach(function(sg){
+    var run=null;
+    for(var h=sg[0]/60; h<sg[1]/60; h++){
+      if(h*60>=ate) break;
+      consid+=60;
+      if(hr[h]===0){ if(run) run.fim=(h+1)*60; else { run={ ini:h*60, fim:(h+1)*60 }; pausas.push(run); } } else run=null;
+    }
+  });
+  pausas.forEach(function(x){ x.min=x.fim-x.ini; });
+  var parado=pausas.reduce(function(t,x){ return t+x.min; },0);
+  return { pausas:pausas, consid:consid, parado:parado, prod:consid-parado };
+}
+function calculaPausas(E,ate,lim){ return E.modo==='min' ? pausasMin(E.ev,ate,lim) : pausasHora(E.hr,ate); }
+function svgTempo(E,P,ate){
+  var X0=40, X1=1120, W=X1-X0, sc=function(m){ return X0+(m-480)/600*W; }, s2='';
+  s2+='<rect x="'+sc(720)+'" y="30" width="'+(sc(840)-sc(720))+'" height="46" rx="6" fill="'+CINZA+'"/><text x="'+((sc(720)+sc(840))/2)+'" y="58" text-anchor="middle" font-size="12" font-weight="700" fill="#8E99A8">almoço</text>';
+  SEGS.forEach(function(sg){
+    var a=sg[0], b=Math.min(sg[1],ate);
+    if(E.modo==='min'){
+      if(b>a) s2+='<rect x="'+sc(a)+'" y="30" width="'+(sc(b)-sc(a))+'" height="46" rx="5" fill="'+AZUL+'"/>';
+    } else {
+      for(var h=a/60; h<sg[1]/60; h++){
+        var x=sc(h*60), w=sc(h*60+60)-x-3, vazio=h*60>=ate, n=E.hr[h], par=!vazio && n===0;
+        s2+='<rect x="'+x+'" y="30" width="'+w+'" height="46" rx="6" fill="'+(vazio?CINZA:par?LARANJA:AZUL)+'"/>'+(vazio?'':'<text x="'+(x+w/2)+'" y="58" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">'+(par?'parada':int(n)+' RGs')+'</text>');
+      }
+    }
+    if(ate<sg[1]){ var da=Math.max(a,ate); if(da<sg[1]) s2+='<rect x="'+sc(da)+'" y="30" width="'+(sc(sg[1])-sc(da))+'" height="46" rx="5" fill="'+CINZA+'" stroke="#c5cbdc" stroke-dasharray="4 3"/><text x="'+((sc(da)+sc(sg[1]))/2)+'" y="58" text-anchor="middle" font-size="11" fill="#8E99A8" font-weight="700">sem dados</text>'; }
+  });
+  if(E.modo==='min') P.pausas.forEach(function(x){
+    var w=sc(x.fim)-sc(x.ini), cor=x.min>=30?VERMELHO:LARANJA;
+    s2+='<g><title>'+hm(x.ini)+' → '+hm(x.fim)+' · '+fmtMin(x.min)+' parado</title><rect x="'+sc(x.ini)+'" y="30" width="'+w+'" height="46" rx="4" fill="'+cor+'"/></g>';
+    if(w>46) s2+='<text x="'+(sc(x.ini)+w/2)+'" y="58" text-anchor="middle" font-size="12" font-weight="800" fill="#fff">'+Math.round(x.min)+' min</text>'; else s2+='<text x="'+(sc(x.ini)+w/2)+'" y="24" text-anchor="middle" font-size="11" font-weight="800" fill="'+cor+'">'+Math.round(x.min)+'</text>';
+  });
+  for(var h=8; h<=18; h++) s2+='<line x1="'+sc(h*60)+'" x2="'+sc(h*60)+'" y1="78" y2="84" stroke="#8E99A8"/><text x="'+sc(h*60)+'" y="100" text-anchor="middle" font-size="11" fill="#6B7280">'+h+'h</text>';
+  return '<svg class="rgx-tl" viewBox="0 0 1140 108">'+s2+'</svg>';
+}
+function opcoes(lista,atual){ return lista.map(function(x){ return '<option value="'+x[0]+'"'+(String(atual)===String(x[0])?' selected':'')+'>'+x[1]+'</option>'; }).join(''); }
+function selF(rot,f,lista,atual,num){ return '<label class="rgx-sel">'+rot+'<select '+(num?'data-fn':'data-f')+'="'+f+'">'+opcoes(lista,atual)+'</select></label>'; }
+/* tudo da parte "Tempo parado" e "Tendência" da aba Produtividade */
 function blocoOciosidade(){
   var RP=rangePer(), g=S.pGrp, ser=S.pSer;
   var itR=S.D.rgs.length?itensRg():[], itM=itensMov(), temH=itR.some(function(x){ return x.h!=null; });
   var itens=ser==='rg' ? itR : itM, mp=agrupaDia(itens);
   var ultimo=Array.from(mp.keys()).sort(function(a,b){ return b-a; })[0];
   var dia = S.pDia!=null ? S.pDia : (ultimo!=null ? ultimo : hoje0());
-  var fim=null;
-  if(ser==='mov' && S.mov.length){ var lm=S.mov[S.mov.length-1].t; fim={ dia:soDia(lm), hora:new Date(lm).getHours() }; }
-  else if(ser==='rg' && itR.length){ var ld=Math.max.apply(null,itR.map(function(x){ return x.t; })); var hs=itR.filter(function(x){ return x.t===ld && x.h!=null; }).map(function(x){ return x.h; }); fim={ dia:ld, hora:hs.length?Math.max.apply(null,hs):23 }; }
-  var A=analiseDia(mp,dia,fim), nome=ser==='rg'?'RGs criados':'Movimentações';
-  var btn=function(act,att,v,rot,on){ return '<button type="button" class="pl'+(on?' on':'')+'" data-act="'+act+'" data-'+att+'="'+v+'">'+rot+'</button>'; };
-  var PRE=[['hoje','Hoje'],['ontem','Ontem'],['7d','7 dias'],['30d','30 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Tudo'],['custom','De–até']];
-  var barra='<div class="rgx-pbar"><div class="rgx-pl"><span class="lb">Período</span>'+PRE.map(function(x){ return btn('p-at','v',x[0],x[1],S.pAt===x[0]); }).join('')+
-    (S.pAt==='custom'?'<input type="date" id="pDe" value="'+isoDia(RP.de)+'"><input type="date" id="pAte" value="'+isoDia(RP.ate)+'">':'')+'</div>'+
-    '<div class="rgx-pl"><span class="lb">Agrupar</span>'+[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']].map(function(x){ return btn('p-grp','v',x[0],x[1],g===x[0]); }).join('')+
-    '<span class="lb" style="margin-left:14px">Comparar o dia com</span>'+[['ant','Dia anterior'],['media','Média do dia da semana'],['melhor','Melhor dia']].map(function(x){ return btn('p-cmp','v',x[0],x[1],S.pCmp===x[0]); }).join('')+'</div></div>';
-  /* --- dia analisado --- */
-  var seletor='<div class="rgx-pl" style="margin:0 0 12px"><span class="lb">Dia analisado</span><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button>'+
-    '<span class="rgx-dnome">'+DIAS_SEM[new Date(dia).getDay()]+', '+dataBR(dia)+'</span><span class="lb" style="margin-left:14px">Ver</span>'+btn('p-ser','v','rg','Criação de RG',ser==='rg')+btn('p-ser','v','mov','Movimentação',ser==='mov')+'</div>';
-  var semHora = ser==='rg' && !temH;
-  var parTxt=semHora ? '—' : int(A.paradas.length)+' de '+int(A.horas.length);
-  var tilesDia='<div class="rv-faixa">'+
-    tile(nome+' no dia', int(A.cur.n), '', '')+
-    tile('Comparação', A.base!=null?(A.cur.n>=A.base?'▲ ':'▼ ')+pct(Math.abs(A.cur.n-A.base),A.base,0):'—', A.base!=null?esc(A.baseRot)+' ('+int(A.base)+')':'sem base de comparação', A.base==null?'':(A.cur.n>=A.base?'good':'bad'))+
-    tile('Horas sem produção', parTxt, semHora?'reimporte a QRY0100 para ver a hora':(A.horas.length?pct(A.paradas.length,A.horas.length,0)+' do horário parado':'—'), !semHora && A.paradas.length?'bad':'good', 'Horário de trabalho: 8h–12h e 14h–18h')+
-    tile('Capacidade usada', A.cap!=null?pct(A.cur.n,Math.max(A.baseMelhor||0,A.cur.n),0):'—', A.baseMelhor?'do melhor dia ('+int(A.baseMelhor)+')':'sem base', '')+
-    tile('Por hora trabalhada', semHora?'—':int(A.porHora), 'nas horas em que produziu', '')+
-    tile('Fila da triagem', int(S._filaAtual||0), 'esperando armazenar', S._filaAtual?'blue':'good', 'RGs criados que ainda estão na triagem')+
-    '</div>';
-  var graf = semHora ? '<div class="rv-aviso"><strong>Hora do RG:</strong> a QRY0100 já importada não guardou a hora da criação. Importe a QRY0100 de novo (ela atualiza os RGs) para ver por hora.</div>' : (A.cur.n? pHorasGraf(A) : '<div class="rgx-ok">Nenhum registro neste dia</div>');
-  var temOp=A.equipe.some(function(e){ return e.op; });
-  var equipe;
-  if(!A.equipe.length) equipe='<div class="rgx-ok">Ninguém registrou neste dia</div>';
-  else if(!temOp) equipe='<div class="rv-aviso"><strong>Sem operador:</strong> a QRY0100 não traz quem criou cada RG. Veja quem moveu na opção "Movimentação".</div>';
-  else equipe='<div class="rgx-tb-wrap"><table class="rgx-tb"><thead><tr><th>Pessoa</th><th class="rgx-num">'+(ser==='rg'?'RGs':'Mov.')+'</th><th class="rgx-num">Horas ativas</th><th class="rgx-num">Por hora</th><th class="rgx-num">vs própria média</th></tr></thead><tbody>'+
-    A.equipe.map(function(e){ var d=e.media?(e.n-e.media)/e.media:null; return '<tr><td><b>'+esc(operNome(e.op))+'</b></td><td class="rgx-num">'+int(e.n)+'</td><td class="rgx-num">'+int(e.ativas)+' h</td><td class="rgx-num">'+int(e.porHora)+'</td><td class="rgx-num '+(d==null?'':d>=0?'rgx-up':'rgx-dn')+'" style="font-weight:800">'+(d==null?'—':(d>=0?'▲ ':'▼ ')+Math.abs(Math.round(d*100))+'%')+'</td></tr>'; }).join('')+'</tbody></table></div>';
   var h3=function(tit){ return '<div class="dx-panel-h"><h3>'+tit+'</h3></div>'; };
-  var diaHtml='<div class="panel" style="margin-top:14px">'+h3('Ociosidade do dia · '+nome.toLowerCase())+seletor+tilesDia+
-    (A.parcial && A.cur.n ? '<div class="rgx-mt-nota" style="margin-top:8px">Dia incompleto: os dados vão até as '+d2(A.ate)+'h. As horas depois disso não contam como paradas e a comparação é do dia inteiro.</div>' : '')+
-    '<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel" style="box-shadow:none;border:1px solid var(--line)">'+h3('Por hora')+graf+'</div><div class="panel" style="box-shadow:none;border:1px solid var(--line)">'+h3('Equipe no dia')+equipe+'<div class="rgx-mt-nota" style="margin-top:8px">Parado com fila grande = ociosidade de verdade. Parado sem fila = falta de serviço.</div></div></div></div>';
-  /* --- tendência no período --- */
-  var tend=function(itens,rot,cor){
-    var sr=seriePorGrupo(itens,RP,g), tot=sr.reduce(function(t,x){ return t+x.n; },0);
-    var ant=(RP.ad!=null)?totalEm(itens,RP.ad,RP.aa):null;
-    var pts=sr.map(function(x){ return { l:grupoRot(x.k,g), y:x.n, t:grupoRot(x.k,g)+'\n'+int(x.n)+' '+rot.toLowerCase() }; });
-    return { tot:tot, ant:ant, sr:sr, graf:barChart(pts,cor), dias:RP.n||sr.length };
+  var nome=ser==='rg'?'criação de RG':'movimentação';
+  /* --- filtros (listas) --- */
+  var PRE=[['hoje','Hoje'],['ontem','Ontem'],['7d','Últimos 7 dias'],['30d','Últimos 30 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Todo o período'],['custom','De–até']];
+  var barra='<div class="rgx-pbar">'+selF('Período','pAt',PRE,S.pAt)+
+    (S.pAt==='custom'?'<label class="rgx-sel">De<input type="date" id="pDe" value="'+isoDia(RP.de)+'"></label><label class="rgx-sel">Até<input type="date" id="pAte" value="'+isoDia(RP.ate)+'"></label>':'')+
+    selF('Agrupar por','pGrp',[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']],g)+
+    selF('Ver','pSer',[['mov','Movimentação'],['rg','Criação de RG']],ser)+
+    selF('Parado a partir de','pLim',[[10,'10 minutos'],[15,'15 minutos'],[30,'30 minutos']],S.pLim)+
+    selF('Comparar com','pCmp',[['ant','Dia anterior'],['media','Média do dia da semana'],['melhor','Melhor dia']],S.pCmp)+
+    '<label class="rgx-sel">Dia analisado<span class="rgx-dia"><button type="button" class="pl" data-act="p-dia" data-d="-1">◀</button><input type="date" id="pDia" value="'+isoDia(dia)+'"><button type="button" class="pl" data-act="p-dia" data-d="1">▶</button></span></label></div>';
+  /* --- fim dos dados (horas depois do último registro não contam como paradas) --- */
+  var ate=1440, agora=new Date();
+  if(dia===hoje0()) ate=Math.min(ate,agora.getHours()*60+agora.getMinutes());
+  var E=eventosDia(ser,dia);
+  if(ser==='mov' && S.mov.length){ var lm=S.mov[S.mov.length-1].t; if(soDia(lm)===dia){ var dl=new Date(lm); ate=Math.min(ate,dl.getHours()*60+dl.getMinutes()+1); } }
+  else if(ser==='rg' && itR.length){
+    var ld=Math.max.apply(null,itR.map(function(x){ return x.t; }));
+    if(ld===dia){ if(E.modo==='min'){ if(E.ev.length) ate=Math.min(ate,Math.ceil(E.ev[E.ev.length-1])+1); } else { var hs=itR.filter(function(x){ return x.t===ld && x.h!=null; }).map(function(x){ return x.h; }); if(hs.length) ate=Math.min(ate,(Math.max.apply(null,hs)+1)*60); } }
+  }
+  var semHora=ser==='rg' && !temH;
+  var temDia = ser==='mov' ? E.ev.length>0 : (E.modo==='min' ? E.ev.length>0 : E.hr.some(function(x){ return x>0; }));
+  var corpo;
+  if(semHora) corpo='<div class="rv-aviso"><strong>Hora do RG:</strong> a QRY0100 já importada não guardou a hora da criação. Importe a QRY0100 de novo (ela atualiza os RGs).</div>';
+  else if(!temDia) corpo='<div class="rgx-ok">Nenhum registro neste dia</div>';
+  else {
+    var P=calculaPausas(E,ate,S.pLim), A=analiseDia(mp,dia,null);
+    var mesmosP=A.mesmos.map(function(x){ var Ex=eventosDia(ser,x.d); return calculaPausas(Ex,1440,S.pLim); }), mediaN=mesmosP.length?mesmosP.reduce(function(t,x){ return t+x.pausas.length; },0)/mesmosP.length:null;
+    var maior=P.pausas.slice().sort(function(a,b){ return b.min-a.min; })[0]||null;
+    var dltTxt=function(v,b,rot){ return b?'<span class="rgx-dl '+(v>=b?'up':'dn')+'">'+(v>=b?'▲ ':'▼ ')+pct(Math.abs(v-b),b,0)+' '+(v>=b?'acima':'abaixo')+' · '+esc(rot)+' ('+int(b)+')</span>':'sem base de comparação'; };
+    var tiles='<div class="rv-faixa">'+
+      tile('Tempo parado', P.pausas.length?fmtMin(P.parado):'0 min', 'de '+fmtMin(P.consid)+' de horário · '+pct(P.parado,P.consid,0), P.parado?'bad':'good')+
+      tile('Maior pausa', maior?fmtMin(maior.min):'—', maior?'das '+hm(maior.ini)+' às '+hm(maior.fim):'nenhuma pausa', maior&&maior.min>=30?'bad':'')+
+      tile('Pausas'+(E.modo==='min'?' acima de '+S.pLim+' min':' (por hora)'), int(P.pausas.length), mediaN!=null?'média de '+DIAS_SEM[new Date(dia).getDay()]+'s: '+(Math.round(mediaN*10)/10).toLocaleString('pt-BR'):'sem base', P.pausas.length?'blue':'good')+
+      tile('Tempo produzindo', fmtMin(P.prod), pct(P.prod,P.consid,0)+' do horário', 'good')+
+      tile(ser==='rg'?'RGs criados':'Movimentações', int(A.cur.n), '', '')+
+      '</div><div style="margin:6px 0 0">'+dltTxt(A.cur.n,A.base,A.baseRot)+'</div>';
+    var lista=P.pausas.length ? '<div class="rgx-tb-wrap" style="margin-top:12px"><table class="rgx-tb"><thead><tr><th>De</th><th>Até</th><th class="rgx-num">Parado</th><th>Momento</th></tr></thead><tbody>'+
+      P.pausas.map(function(x){ return '<tr><td>'+hm(x.ini)+'</td><td>'+hm(x.fim)+'</td><td class="rgx-num" style="font-weight:800;color:'+(x.min>=30?VERMELHO:LARANJA)+'">'+fmtMin(x.min)+'</td><td>'+(x.ini<=480?'abertura':x.ini<720?'manhã':x.ini<=840?'volta do almoço':'tarde')+'</td></tr>'; }).join('')+'</tbody></table></div>' : '<div class="rgx-ok" style="margin-top:12px">Nenhuma pausa acima do limite</div>';
+    var aviso=E.modo==='hora' ? '<div class="rv-aviso" style="margin-top:10px"><strong>Só por hora:</strong> a QRY0100 traz o minuto igual à hora, então a criação não pode ser medida em minutos. A movimentação é em minutos exatos.</div>' : '';
+    corpo=tiles+svgTempo(E,P,ate)+aviso+lista+'<div class="rgx-mt-nota">Horário de trabalho 8h–12h e 14h–18h; o almoço não conta como parado.'+(ate<1080?' Dados até '+hm(Math.min(ate,1080))+': depois disso não conta como parado.':'')+'</div>';
+  }
+  var diaHtml='<div class="panel" style="margin-top:14px">'+h3('Tempo parado · '+nome+' · '+DIAS_SEM[new Date(dia).getDay()]+', '+dataBR(dia))+corpo+'</div>';
+  /* --- tendência no período: últimos 7 --- */
+  var tend=function(its,rot){
+    var sr=seriePorGrupo(its,RP,g), tot=sr.reduce(function(t,x){ return t+x.n; },0);
+    var ant=(RP.ad!=null)?totalEm(its,RP.ad,RP.aa):null, ult=sr.slice(-7);
+    var pts=ult.map(function(x){ return { l:grupoRot(x.k,g), y:x.n, t:grupoRot(x.k,g)+'\n'+int(x.n)+' '+rot.toLowerCase() }; });
+    return { tot:tot, ant:ant, sr:ult, graf:barChart(pts) };
   };
   var TR=tend(itR,'RGs criados'), TM=tend(itM,'Movimentações');
-  var dias=function(T){ return T.sr.length?T.tot/Math.max(1,(g==='dia'?T.sr.length:(RP.n||T.sr.length))):0; };
-  var tilesTend='<div class="rv-faixa" style="margin-top:14px">'+
-    tile('RGs criados', int(TR.tot), RP.rot, '')+
-    tile('Criação vs período anterior', TR.ant?((TR.tot>=TR.ant?'▲ ':'▼ ')+pct(Math.abs(TR.tot-TR.ant),TR.ant,0)):'—', TR.ant!=null?'antes: '+int(TR.ant):'sem período anterior', TR.ant?(TR.tot>=TR.ant?'good':'bad'):'')+
-    tile('Movimentações', int(TM.tot), RP.rot, '')+
-    tile('Movimentação vs período anterior', TM.ant?((TM.tot>=TM.ant?'▲ ':'▼ ')+pct(Math.abs(TM.tot-TM.ant),TM.ant,0)):'—', TM.ant!=null?'antes: '+int(TM.ant):'sem período anterior', TM.ant?(TM.tot>=TM.ant?'good':'bad'):'')+
-    '</div>';
-  var tendHtml=tilesTend+'<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('RGs criados por '+grupoNome(g))+(TR.sr.length?TR.graf:'<div class="rgx-ok">Sem RGs no período</div>')+'</div><div class="panel">'+h3('Movimentações por '+grupoNome(g))+(TM.sr.length?TM.graf:'<div class="rgx-ok">Sem movimentações no período</div>')+'</div></div>';
-  var calor='<div class="panel" style="margin-top:14px">'+h3('Mapa de calor · horas × dias · '+nome.toLowerCase())+(semHora?'<div class="rv-aviso"><strong>Hora do RG:</strong> importe a QRY0100 de novo para ver a criação por hora.</div>':pCalor(mp,ser))+'</div>';
+  var tl=function(rot,T){ return tile(rot, int(T.tot), RP.rot, '')+tile(rot+' vs período anterior', T.ant?((T.tot>=T.ant?'▲ ':'▼ ')+pct(Math.abs(T.tot-T.ant),T.ant,0)):'—', T.ant!=null?'antes: '+int(T.ant):'sem período anterior', T.ant?(T.tot>=T.ant?'good':'bad'):''); };
+  var tilesTend='<div class="rv-faixa" style="margin-top:14px">'+tl('RGs criados',TR)+tl('Movimentações',TM)+'</div>';
+  var tendHtml=tilesTend+'<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('RGs criados por '+grupoNome(g)+' · últimos 7')+(TR.sr.length?TR.graf:'<div class="rgx-ok">Sem RGs no período</div>')+'</div><div class="panel">'+h3('Movimentações por '+grupoNome(g)+' · últimos 7')+(TM.sr.length?TM.graf:'<div class="rgx-ok">Sem movimentações no período</div>')+'</div></div>';
+  var calor='<div class="panel" style="margin-top:14px">'+h3('Mapa de calor · horas × dias · '+nome)+(semHora?'<div class="rv-aviso"><strong>Hora do RG:</strong> importe a QRY0100 de novo para ver a criação por hora.</div>':pCalor(mp,ser))+'</div>';
   return barra+diaHtml+tendHtml+calor;
 }
 
@@ -1781,7 +1855,8 @@ function inicia(){
     if(t.id==='fileInput'){ importar(t.files); t.value=''; return; }
     if(t.id==='pDe' || t.id==='pAte'){ if(t.value){ S[t.id==='pDe'?'pDe':'pAte']=t.value; S.colMov=null; render(); } return; }
     if(t.id==='pDia'){ var dv=deIso(t.value); if(dv!=null){ S.pDia=dv; render(); } return; }
-    if(t.dataset && t.dataset.f){ S[t.dataset.f]=t.value; S.lim.cov=0; S.lim.rgs=0; return render(); }
+    if(t.dataset && t.dataset.fn){ S[t.dataset.fn]=+t.value; S.anima=false; if(t.dataset.fn==='pLim'||t.dataset.fn==='fMisFx') S.lim.mis=0; return render(); }
+    if(t.dataset && t.dataset.f){ S[t.dataset.f]=(t.dataset.f==='pLim'?+t.value:t.value); if(t.dataset.f==='pAt') S.colMov=null; if(t.dataset.f==='cobModo') S.sort.cov=null; if(t.dataset.f==='pAt' && t.value!=='custom'){ S.pDia=null; } S.lim.cov=0; S.lim.rgs=0; return render(); }
     if(t.dataset && t.dataset.mv && t.dataset.mv!=='q'){ S.fm[t.dataset.mv]=t.value; S.lim.mv=0; S.movs=null; render(); }
   });
   var espera, colTimer;

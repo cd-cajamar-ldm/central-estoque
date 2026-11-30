@@ -15,3 +15,6 @@
 
 ## Aviso de atualização (todo app)
 - Todo app novo inclui `<script src="../vendor/atualizacao.js" defer></script>` no fim do `index.html`. Ele mostra a barra "Nova versão disponível — Atualizar agora" quando sai um deploy novo (compara o commit de `/version.js`). Não recarregar a página sozinho no `sw.js`/`index.html`: só o aviso.
+
+## Filtros nos dashboards
+- Filtros sempre em **lista de seleção** (`<select>`), nunca uma fileira de botões/chips soltos na tela. Botões só para ações (baixar Excel, atualizar) ou navegação (◀ ▶ de data). Vale para todo dash de qualquer app.
