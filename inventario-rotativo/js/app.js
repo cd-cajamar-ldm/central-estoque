@@ -506,7 +506,7 @@ function irSwitchTab(tab){
   // no topo — mesmo lugar de sempre, só que com o filtro certo pra essa aba.
   const netTab = (tab==='ciclo');
   const filtroCiclo = document.getElementById('tbFilterCiclo');
-  if(filtroCiclo) filtroCiclo.hidden = netTab || areaExtra;
+  if(filtroCiclo) filtroCiclo.hidden = netTab || areaExtra || (tab==='divergencias' && !IR.divModoAuditoria);
   // Filtro "Inventário" (Rotativo / Reversa / Insumos): troca de área mantendo a aba.
   const filtroInv = document.getElementById('tbFilterInv');
   const baseAba = irBaseDaAba(tab);
@@ -514,7 +514,7 @@ function irSwitchTab(tab){
   const selInv = document.getElementById('invTipoSelect');
   if(selInv) selInv.value = irAreaDaAba(tab);
   const filtroProdData = document.getElementById('tbFilterProdData');
-  if(filtroProdData) filtroProdData.hidden = netTab || areaExtra;
+  if(filtroProdData) filtroProdData.hidden = netTab || areaExtra || irBaseDaAba(tab)==='divergencias';
   const filtroNetAno = document.getElementById('tbFilterNetAno');
   if(filtroNetAno) filtroNetAno.hidden = !netTab;
   const filtroNetMes = document.getElementById('tbFilterNetMes');
@@ -625,7 +625,7 @@ function irRenderView(){
      as outras abas continuam com o azul e o laranja da marca. Fica antes
      de qualquer saida da funcao para valer tambem no aviso de "nenhum
      ciclo importado". */
-  if(root) root.classList.toggle('tema-projetos', IR.currentTab==='divergencias');
+  if(root) root.classList.toggle('tema-projetos', IR.currentTab==='divergencias' && !!IR.divModoAuditoria);
   // Transitórios não depende de ciclo importado: é um controle próprio, não uma
   // leitura da contagem.
   const SEM_CICLO = new Set(['importacao','configuracoes','exportar','gestaoInventario']);
@@ -791,13 +791,13 @@ function irRenderImportacao(){
       ${resumo}
       <span class="imp-acoes">${acoes}</span>
     </div>`;
-    if(!multi) html = `<input type="file" id="ir-file-${t.key}" accept=".xlsx,.xls" style="display:none" onchange="irOnFile('${t.key}', this.files[0])">` + html;
+    if(!multi) html = `<input type="file" id="ir-file-${t.key}" accept=".xlsx,.xls,.csv" style="display:none" onchange="irOnFile('${t.key}', this.files[0])">` + html;
     if(multi && aberto){
       html += `<div class="imp-partes-lista">
         <p class="field-hint">Extração que não sai de uma vez pode ser dividida aqui — todas as partes são do mesmo ciclo. Reimportar na mesma parte substitui o arquivo.</p>
         ${slots.map((file,i)=>`<div class="dz-period-row ${file?'has-file':''}">
           <span class="dz-period-label">Parte ${i+1}</span>
-          <input type="file" id="ir-file-${t.key}-${i}" accept=".xlsx,.xls" style="display:none" onchange="irSetSlotFile('${t.key}', ${i}, this.files[0])">
+          <input type="file" id="ir-file-${t.key}-${i}" accept=".xlsx,.xls,.csv" style="display:none" onchange="irSetSlotFile('${t.key}', ${i}, this.files[0])">
           ${file
             ? `<span class="dz-file mono">${irEsc(file.name)}</span>
                <button class="btn-link" onclick="document.getElementById('ir-file-${t.key}-${i}').click()">Trocar</button>
@@ -815,7 +815,7 @@ function irRenderImportacao(){
     <details class="panel imp-manual" ${IR.pastaHandle && IR.pastaPerm==='granted' ? '' : 'open'}
         ondragover="event.preventDefault()" ondrop="irOnDropMulti(event)">
       <summary>Importar planilhas à mão${IR.pastaHandle ? ' (sem usar a pasta conectada)' : ''}</summary>
-      <input type="file" id="ir-file-all" accept=".xlsx,.xls" multiple style="display:none" onchange="irOnPickMultiAll(this.files)">
+      <input type="file" id="ir-file-all" accept=".xlsx,.xls,.csv" multiple style="display:none" onchange="irOnPickMultiAll(this.files)">
       <div class="imp-drop" ondragover="event.preventDefault()" ondrop="irOnDropMulti(event)"
            onclick="document.getElementById('ir-file-all').click()">
         <span class="imp-drop-icone">📂</span>
@@ -1172,13 +1172,13 @@ function irKpiBlock(theme, icon, title, tilesHtml){
     <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
   </div>`;
 }
-const IR_INDICADORES_VERSION = 32; // mantido em sincronia com worker.js
+const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
 /* Versão do app, em sincronia com o CACHE_VERSION do sw.js. Ela vai na URL do
    Worker porque o navegador guarda js/worker.js no cache HTTP por conta própria:
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v317';
+const IR_APP_VERSION = 'v326';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1839,12 +1839,26 @@ function irRenderSetores(){
   `;
 }
 function irRenderPorRuaPanel(ind){
-  const rows = (ind.porRua||[]).filter(r=>r.chave!=='(sem rua)').slice().sort((a,b)=>a.chave.localeCompare(b.chave));
+  // Cada rua em duas linhas, uma embaixo da outra: Picking e Não picking (classe do
+  // local na Base Congelada). Ciclo calculado antes disso cai no resumo antigo.
+  const fonte = ind.porRuaTipo || ind.porRua || [];
+  const ordTipo = {picking:0, nao:1, sem:2};
+  const rows = fonte.filter(r=>r.chave!=='(sem rua)').map(r=>{ const [rua, tipo] = String(r.chave).split('|'); return {...r, rua, tipo:tipo||''}; })
+    .map(r=>({...r, locaisPendentes: irPendentesDaLinha(r)}));
+  // Ordenação por clique no título (padrão: rua A→Z, Picking antes de Não picking).
+  const o = (IR.tabOrdem||{}).resumoRua;
+  const porRua = (a,b)=> a.rua.localeCompare(b.rua, 'pt-BR', {numeric:true}) || (ordTipo[a.tipo]??9)-(ordTipo[b.tipo]??9);
+  rows.sort((a,b)=>{
+    if(!o) return porRua(a,b);
+    if(o.col==='rua') return o.dir*-1*porRua(a,b);
+    if(o.col==='tipo') return o.dir*-1*((ordTipo[a.tipo]??9)-(ordTipo[b.tipo]??9)) || porRua(a,b);
+    return o.dir*((a[o.col]||0)-(b[o.col]||0)) || porRua(a,b);
+  });
   if(!rows.length) return '';
   const meta = ind.meta;
   // Pendente aqui usa a mesma regra do módulo de Inventário: local sem NENHUMA linha
   // Liquidada na 843 ainda, cruzado pela rua (X1) da base congelada.
-  const rowsComPendentes = rows.map(r=>({...r, locaisPendentes: irPendentesDaLinha(r)}));
+  const rowsComPendentes = rows;
   const totalPendentes = rowsComPendentes.reduce((s,r)=>s+r.locaisPendentes,0);
   // A exportação lista os locais um a um, e pra isso precisa da base congelada em
   // memória. O número da coluna não precisa — e é por isso que ele não some mais.
@@ -1855,19 +1869,18 @@ function irRenderPorRuaPanel(ind){
     <p class="panel-sub">Locais orçados x contados (coluna X1 da base congelada), peças e acurácias por rua.</p>
     ${totalPendentes>0 ? `<div class="form-actions pend-acoes" style="margin:0 0 12px;">
         <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">📤 Baixar locais pendentes (${irFmtInt(totalPendentes)})</button>
-        ${comPendente.length>1?`<button class="btn-link" onclick="irPendMarcarTodas(false)">Limpar seleção</button>
-        <button class="btn-link" onclick="irPendMarcarTodas(true)">Marcar todas</button>`:''}
+        ${comPendente.length>1?`<button class="btn-link" onclick="irPendMarcarTodas(false)">Limpar seleção</button>`:''}
       </div>
       ${podeExportar?'':`<p class="field-hint" style="margin:-4px 0 12px;">A lista endereço a endereço precisa da base congelada deste ciclo, que não está salva — reprocesse o ciclo na Importação para liberar o download.</p>`}`
     :''}
     <div class="table-wrap"><div class="table-scroll" style="max-height:520px;"><table class="table-grouped tbl-sticky-head">
       <thead>
-        <tr class="grupo"><th colspan="2"></th><th colspan="4">Locais</th><th colspan="2">Peças</th><th colspan="3">Acurácias</th></tr>
+        <tr class="grupo"><th colspan="3" class="grupo-cor">Região</th><th colspan="4">Locais</th><th colspan="2">Peças</th><th colspan="3">Acurácias</th></tr>
         <tr class="cols">
           <th class="pend-col">${totalPendentes>0?'<input type="checkbox" checked onchange="irPendMarcarTodas(this.checked)" title="Marcar/desmarcar todas">':''}</th>
-          <th>Rua</th><th>Orçados</th><th>Contados</th><th>Divergentes</th><th>Pendentes</th>
-          <th>Contadas</th><th>Divergentes</th>
-          <th>Peças</th><th>Posições</th><th>Valor</th>
+          ${irThOrd('resumoRua','rua','Rua')}${irThOrd('resumoRua','tipo','Tipo')}${irThOrd('resumoRua','locaisOrcados','Orçados')}${irThOrd('resumoRua','locaisContados','Contados')}${irThOrd('resumoRua','locaisDivergentes','Divergentes')}${irThOrd('resumoRua','locaisPendentes','Pendentes')}
+          ${irThOrd('resumoRua','pecasContadas','Contadas')}${irThOrd('resumoRua','pecasDivergentes','Divergentes')}
+          ${irThOrd('resumoRua','acuraciaPecas','Peças')}${irThOrd('resumoRua','acuraciaPosicoes','Posições')}${irThOrd('resumoRua','acuraciaValor','Valor')}
         </tr>
       </thead>
       <tbody>${rowsComPendentes.map(r=>`<tr>
@@ -1877,7 +1890,8 @@ function irRenderPorRuaPanel(ind){
         <td class="pend-col">${r.locaisPendentes>0
           ? `<input type="checkbox" class="pend-chk" checked value="${irEsc(r.chave)}" data-pend="${r.locaisPendentes}" onchange="irPendAtualizarBotao()">`
           : `<input type="checkbox" disabled title="Nenhum local pendente nesta rua">`}</td>
-        <td class="mono">${irEsc(r.chave)}</td>
+        <td class="mono">${irEsc(r.rua)}</td>
+        <td>${r.tipo ? {picking:'Picking', nao:'Não picking', sem:'Sem classe'}[r.tipo] : ''}</td>
         <td class="mono">${irFmtInt(r.locaisOrcados)}</td>
         <td class="mono">${irFmtInt(r.locaisContados)}</td>
         <td class="mono">${irFmtInt(r.locaisDivergentes)}</td>
@@ -1890,7 +1904,7 @@ function irRenderPorRuaPanel(ind){
       </tr>`).join('')}</tbody>
       <tfoot><tr style="font-weight:700;border-top:2px solid var(--line);">
         <td class="pend-col"></td>
-        <td class="mono">${(ind.porRua||[]).some(r=>r.chave==='(sem rua)' && ((r.pecasContadas||0)>0 || (r.pecasDivergentes||0)>0)) ? 'TOTAL DAS RUAS LISTADAS' : 'TOTAL'}</td>
+        <td class="mono">${(ind.porRua||[]).some(r=>r.chave==='(sem rua)' && ((r.pecasContadas||0)>0 || (r.pecasDivergentes||0)>0)) ? 'TOTAL DAS RUAS LISTADAS' : 'TOTAL'}</td><td></td>
         <td class="mono">${irFmtInt(rowsComPendentes.reduce((s,r)=>s+r.locaisOrcados,0))}</td>
         <td class="mono">${irFmtInt(rowsComPendentes.reduce((s,r)=>s+r.locaisContados,0))}</td>
         <td class="mono">${irFmtInt(rowsComPendentes.reduce((s,r)=>s+r.locaisDivergentes,0))}</td>
@@ -3483,7 +3497,7 @@ function irRenderBasesAvulsas(){
         <div class="av-nome"><strong>${irEsc(b.titulo)}</strong><span>${irEsc(b.sub)}</span></div>
       </div>
       <div class="av-estado">${irEsc(irAvulsaEstado(b.id))}</div>
-      <input type="file" id="${b.input}" accept=".xlsx,.xls" style="display:none" onchange="${b.onFile}(this.files[0])">
+      <input type="file" id="${b.input}" accept=".xlsx,.xls,.csv" style="display:none" onchange="${b.onFile}(this.files[0])">
       ${rodando ? `
         <div class="progress-wrap av-prog">
           <div class="progress-stage" id="${b.idStage}">${irEsc(prog.stage)}</div>
@@ -3518,18 +3532,62 @@ function irRenderBasesAvulsas(){
 const IR_PASTA_SUPORTA = typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 /* Cada base e como reconhecê-la pelo nome do arquivo. Os padrões do bloco do
    ciclo são os mesmos do IR_FILE_TYPES de propósito — um só lugar pra errar. */
+/* A ordem da lista é a de PROCESSAMENTO (390 -> 160 -> 410, ver irPastaAtualizar).
+   A de RECONHECIMENTO pelo nome é outra: o "160" é o padrão mais solto de todos e
+   apareceria por acaso no nome de uma 843 ou congelada ("... 160 locais"), então
+   ele só é testado depois de todos os outros. */
 const IR_PASTA_BASES = [
   {id:'390', label:'QRY0390', desc:'Estoque por endereço', pattern:IR_PAT.p390, auto:true},
+  {id:'160', label:'QRY0160', desc:'Tempo parado no endereço', pattern:IR_PAT.p160, auto:true},
   {id:'410', label:'QRY410',  desc:'Perdas e ganhos',      pattern:IR_PAT.p410, auto:true},
   {id:'843', label:'QRY0843', desc:'Ajustes do ciclo',     pattern:IR_PAT.p843, slot:'f843'},
   {id:'cong',label:'Base Congelada', desc:'Locais do ciclo', pattern:IR_PAT.pCong, slot:'fCong'},
   {id:'278', label:'SIGEQ278', desc:'Custo médio',         pattern:IR_PAT.p278, slot:'f278'},
   {id:'051', label:'ZBIQ0051', desc:'Item pai × componente', pattern:IR_PAT.p051, slot:'f051'}
 ];
+const IR_PASTA_ORDEM_RECONHECER = ['390','410','843','cong','278','051','160'];
+// .csv entra porque é o formato da atualização automática (Power BI -> Power Automate).
 function irPastaBaseDe(nome){
-  if(!/\.xlsx?$/i.test(nome)) return null;
-  const b = IR_PASTA_BASES.find(x=>x.pattern.test(nome));
-  return b ? b.id : null;
+  if(!/\.(xlsx?|csv)$/i.test(nome)) return null;
+  const id = IR_PASTA_ORDEM_RECONHECER.find(id=>IR_PASTA_BASES.find(x=>x.id===id).pattern.test(nome));
+  return id || null;
+}
+/* Base grande em partes. A consulta automática ao Power BI traz no máximo cerca de
+   1 milhão de células por vez, e a QRY0390 passa disso — ela chega como
+   "QRY0390_parte1.csv", "QRY0390_parte2.csv"... na mesma pasta. Aqui as partes
+   viram um arquivo só antes de ir pro worker, que continua lendo uma planilha. */
+const IR_PARTE_RE = /[\s_\-]*parte[\s_\-]*(\d+)(?=\.[^.]+$)/i;
+function irPastaRaizParte(nome){ return nome.replace(IR_PARTE_RE, '').toLowerCase(); }
+function irPastaPartesDe(baseId){
+  const arq = (IR.pastaArquivos||{})[baseId];
+  if(!arq || !IR_PARTE_RE.test(arq.file.name)) return null;
+  const raiz = irPastaRaizParte(arq.file.name);
+  const partes = ((IR.pastaTodos||{})[baseId]||[])
+    .filter(x=>x.pasta===arq.pasta && IR_PARTE_RE.test(x.file.name) && irPastaRaizParte(x.file.name)===raiz)
+    .map(x=>x.file)
+    .sort((a,b)=>parseInt(a.name.match(IR_PARTE_RE)[1],10) - parseInt(b.name.match(IR_PARTE_RE)[1],10));
+  return partes.length > 1 ? partes : null;
+}
+/* Junta as partes num CSV só: cabeçalho da primeira, só as linhas de dados das
+   demais. Partes com cabeçalho diferente não são a mesma consulta — juntar daria
+   colunas trocadas sem ninguém perceber, então para com erro. */
+async function irPastaJuntarPartes(partes){
+  if(!partes.every(f=>/\.csv$/i.test(f.name))) throw new Error('as partes precisam ser todas .csv');
+  let cabecalho = null;
+  const blocos = [];
+  for(const f of partes){
+    let t = await f.text();
+    if(t.charCodeAt(0) === 0xFEFF) t = t.slice(1);
+    const fim = t.indexOf('\n');
+    const cab = (fim < 0 ? t : t.slice(0, fim)).replace(/\r$/, '');
+    const corpo = fim < 0 ? '' : t.slice(fim + 1).replace(/\s+$/, '');
+    if(cabecalho === null) cabecalho = cab;
+    else if(cab !== cabecalho) throw new Error(f.name+' tem colunas diferentes da primeira parte');
+    if(corpo) blocos.push(corpo);
+  }
+  const nome = partes[0].name.replace(IR_PARTE_RE, '');
+  const maisNova = Math.max(...partes.map(f=>f.lastModified));
+  return new File([cabecalho + '\n' + blocos.join('\n') + '\n'], nome, {type:'text/csv', lastModified:maisNova});
 }
 /* Autorização da pasta. O handle sobrevive a fechar o navegador, mas a
    permissão pode voltar pra "prompt" — e reconceder exige clique do usuário,
@@ -3670,7 +3728,8 @@ function irPastaNovo(baseId){
   const a = (IR.pastaArquivos||{})[baseId];
   if(!a) return false;
   const u = (IR.pastaUltimo||{})[baseId];
-  return !u || u.modificadoEm !== a.file.lastModified || u.nome !== a.file.name;
+  return !u || u.modificadoEm !== a.file.lastModified || u.nome !== a.file.name
+    || (u.partes||1) !== ((irPastaPartesDe(baseId)||[]).length || 1);
 }
 function irPastaPendentes(){
   return IR_PASTA_BASES.filter(b=>irPastaNovo(b.id));
@@ -3679,7 +3738,8 @@ async function irPastaMarcar(baseId){
   const a = (IR.pastaArquivos||{})[baseId];
   if(!a) return;
   IR.pastaUltimo = Object.assign({}, IR.pastaUltimo||{}, {
-    [baseId]: {nome:a.file.name, modificadoEm:a.file.lastModified, importadoEm:new Date().toISOString()}
+    [baseId]: {nome:a.file.name, modificadoEm:a.file.lastModified, importadoEm:new Date().toISOString(),
+               partes:(irPastaPartesDe(baseId)||[]).length || 1}
   });
   await irSetConfig('pasta-ultimo', IR.pastaUltimo);
 }
@@ -3706,10 +3766,16 @@ async function irPastaAtualizar(forcar){
       if(!forcar && !irPastaNovo(base.id)) continue;
       if(!IR.pastaArquivos[base.id]) continue;
       const arq = IR.pastaArquivos[base.id];
+      let arquivo = arq.file;
+      const partes = irPastaPartesDe(base.id);
+      if(partes){
+        try{ arquivo = await irPastaJuntarPartes(partes); }
+        catch(err){ irShowToast('Erro ao juntar as partes da '+base.label+': '+err.message, true); break; }
+      }
       let ok = false;
-      if(base.id === '390'){ IR.est390File = arq.file; ok = await irProcessarEst390(); }
-      else if(base.id === '160'){ IR.est160File = arq.file; ok = await irProcessar160(); }
-      else if(base.id === '410'){ IR.net410File = arq.file; ok = await irProcessar410(); }
+      if(base.id === '390'){ IR.est390File = arquivo; ok = await irProcessarEst390(); }
+      else if(base.id === '160'){ IR.est160File = arquivo; ok = await irProcessar160(); }
+      else if(base.id === '410'){ IR.net410File = arquivo; ok = await irProcessar410(); }
       if(ok){ await irPastaMarcar(base.id); feitas.push(base.label); }
       else break; // uma base que falhou derruba as seguintes, que dependem dela
     }
@@ -3728,6 +3794,16 @@ async function irPastaAtualizar(forcar){
   } finally {
     IR.pastaProcessando = false; irRenderView();
   }
+}
+/* "Dados de 03/11 15:12": a hora do arquivo MAIS ANTIGO entre as bases automáticas
+   encontradas. É o que responde "está fresquinho?" — se uma das três parou de
+   chegar, é ela que puxa a hora pra trás e denuncia o atraso. */
+function irPastaDadosDe(){
+  const datas = IR_PASTA_BASES.filter(b=>b.auto && (IR.pastaArquivos||{})[b.id])
+    .map(b=>IR.pastaArquivos[b.id].file.lastModified);
+  if(!datas.length) return '';
+  const d = new Date(Math.min(...datas));
+  return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
 }
 function irPastaQuando(baseId){
   const a = (IR.pastaArquivos||{})[baseId];
@@ -3763,7 +3839,8 @@ function irRenderPastaPanel(){
       <td><strong>${irEsc(b.label)}</strong><span class="pasta-desc">${irEsc(b.desc)}</span></td>
       <td class="mono">${arq
         ? irEsc(arq.file.name) + '<span class="pasta-caminho">' + irEsc(arq.pasta)
-          + (arq.copias > 1 ? ` <em class="pasta-copias">+${arq.copias-1} em outra pasta</em>` : '') + '</span>'
+          + (irPastaPartesDe(b.id) ? ` <em class="pasta-copias">${irPastaPartesDe(b.id).length} partes, juntadas na importação</em>`
+             : arq.copias > 1 ? ` <em class="pasta-copias">+${arq.copias-1} em outra pasta</em>` : '') + '</span>'
         : '<span class="pasta-falta">não encontrado</span>'}</td>
       <td class="mono">${arq ? irEsc(irPastaQuando(b.id)) : '—'}</td>
       <td>${!arq ? '—' : novo
@@ -3778,7 +3855,7 @@ function irRenderPastaPanel(){
       <span class="pc-ic">📁</span>
       <span class="pc-tx">
         <strong class="mono">${irEsc(IR.pastaHandle.name)}</strong>
-        <span>${IR.pastaVarridoEm ? 'Lida às '+irEsc(new Date(IR.pastaVarridoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})) : 'Ainda não lida'}${
+        <span>${irPastaDadosDe() ? 'Dados de '+irEsc(irPastaDadosDe())+' · ' : ''}${IR.pastaVarridoEm ? 'Lida às '+irEsc(new Date(IR.pastaVarridoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})) : 'Ainda não lida'}${
           pendCiclos ? ' · '+pendCiclos+' ciclo(s) novo(s)' : ''}${
           pend.length ? ' · '+pend.length+' base(s) fora do ciclo pra atualizar' : ''}</span>
       </span>
@@ -3792,7 +3869,7 @@ function irRenderPastaPanel(){
     ${IR.pastaErro ? `<p class="pasta-erro">${irEsc(IR.pastaErro)}</p>` : ''}
     ${irRenderPastaCiclos()}
     <details class="pc-det">
-      <summary>Bases fora do ciclo (QRY0390, QRY410)</summary>
+      <summary>Bases fora do ciclo (QRY0390, QRY0160, QRY410)</summary>
       <div class="table-wrap"><table class="pasta-table">
         <thead><tr><th>Base</th><th>Arquivo na pasta</th><th>Modificado em</th><th>Situação</th></tr></thead>
         <tbody>${IR_PASTA_BASES.map(linha).join('')}</tbody>
@@ -3880,7 +3957,18 @@ function irPastaEscolherBase(baseId, g, pastasCompartilhadas, pastasDeOutros){
     const janela = cand.filter(a=>a.file.lastModified >= inicio - 30*dia);
     return janela.length ? [maisNovo(janela)] : [];
   }
-  return [maisNovo(cand)];
+  return irPastaComPartes(maisNovo(cand), lista);
+}
+/* A SIGEQ278 automática chega em partes (SIGEQ278_parte1.csv...). Escolher só "a
+   mais nova" pegaria uma parte e deixaria o preço de dois terços dos itens de
+   fora. Quando o escolhido é uma parte, vão junto as irmãs da mesma pasta — o
+   worker já lê várias planilhas da mesma base e junta as linhas. */
+function irPastaComPartes(escolhido, lista){
+  if(!IR_PARTE_RE.test(escolhido.file.name)) return [escolhido];
+  const raiz = irPastaRaizParte(escolhido.file.name);
+  return lista.filter(a=>a.pasta===escolhido.pasta && IR_PARTE_RE.test(a.file.name)
+      && irPastaRaizParte(a.file.name)===raiz)
+    .sort((a,b)=>parseInt(a.file.name.match(IR_PARTE_RE)[1],10) - parseInt(b.file.name.match(IR_PARTE_RE)[1],10));
 }
 // Monta IR.pastaCiclos a partir da varredura. Não processa nada.
 async function irPastaMapearCiclos(){
@@ -7500,6 +7588,12 @@ async function irAudToggleVirtuais(){
 }
 function irDivFecharAuditoria(){ IR.divAuditoria = null; irRenderView(); }
 function irRenderDivergencias(){
+  // Visão principal: Central de Divergências (formato da aba Net). A tela antiga
+  // (filtros por ciclo, seleção e folha de auditoria) abre pelo botão "Auditoria".
+  if(!IR.divModoAuditoria) return irRenderCentralDivergencias();
+  return `<div class="cd-voltar"><button type="button" class="btn btn-secondary" onclick="irCdAuditoria(false)">← Central de Divergências</button></div>` + irRenderDivergenciasAuditoria();
+}
+function irRenderDivergenciasAuditoria(){
   if(!IR.divergencias.length) return irEmptyState('Sem divergências carregadas', 'Processe o ciclo na Importação.', "irSwitchTab('importacao')", 'Ir para Importação');
   if(!irDivEscopoPronto()){
     // Uma carga por vez: o placeholder rerenderiza, e sem a trava ele dispararia
@@ -8081,7 +8175,7 @@ function irExportarLocaisPendentesCsv(rua){
   const ruas = rua ? [rua] : irPendRuasMarcadas();
   const filtro = ruas.length ? new Set(ruas) : null;
   const pendentes = irLocaisPendentesContagem()
-    .filter(l => !filtro || filtro.has(irRuaDoLocal(l)));
+    .filter(l => !filtro || filtro.has(irRuaDoLocal(l)) || filtro.has(irRuaTipoDoLocal(l)));
   if(!pendentes.length){
     // Distingue "não há pendente" de "não dá pra listar": o segundo caso tem
     // pendente na tela e some sem explicação se o aviso for o mesmo.
@@ -8100,7 +8194,7 @@ function irExportarLocaisPendentesCsv(rua){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'locais_pendentes_ciclo_'+IR.cicloAtivo.numero
-    + (ruas.length===1 ? '_'+ruas[0] : '') + '.csv';
+    + (ruas.length===1 ? '_'+String(ruas[0]).replace('|','_') : '') + '.csv';
   a.click();
   URL.revokeObjectURL(a.href);
 }
@@ -8821,7 +8915,7 @@ function irDpEquipeFiltro(usuarios){
 const irDpHHMM = m=>{ const t = new Date(m*60000); return String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'); };
 function irDpTurno(d){
   const dia = d.dias[d.dias.length-1];
-  if(!dia) return irDpPainel('Turno do dia','', '<p class="field-hint">Sem contagens no período escolhido.</p>');
+  if(!dia) return irDpPainel('Tempo de Ociosidade','', '<p class="field-hint">Sem contagens no período escolhido.</p>');
   const todas = [];
   for(const [k, su] of d.sessoes){
     const [u, dd] = k.split('|');
@@ -8834,7 +8928,7 @@ function irDpTurno(d){
     const turno = m[m.length-1][1]-m[0][0];
     todas.push({u, m, contando, turno, locais:iv.length, base0:irDpMin(dia+'T00:00:00')});
   }
-  if(!todas.length) return irDpPainel('Turno do dia','', '<p class="field-hint">Sem horários de início e fim no último dia.</p>');
+  if(!todas.length) return irDpPainel('Tempo de Ociosidade','', '<p class="field-hint">Sem horários de início e fim no último dia.</p>');
   const filtro = irDpEquipeFiltro(todas.map(l=>l.u));
   const linhas = todas.filter(l=>!IR.dpEquipeOff.has(l.u)).sort((p,q)=>q.contando-p.contando);
   let hIni = 24, hFim = 0;
@@ -8844,7 +8938,9 @@ function irDpTurno(d){
   const xp = (min,b0)=> ((min-b0)/60 - hIni)/(hFim-hIni)*100;
   const horas = []; for(let h=hIni; h<=hFim; h++) horas.push(h);
   const grade = horas.map(h=>`<b style="left:${((h-hIni)/(hFim-hIni)*100).toFixed(2)}%"></b>`).join('')
-    + horas.slice(0,-1).map(h=>`<b class="meia" style="left:${((h+0.5-hIni)/(hFim-hIni)*100).toFixed(2)}%"></b>`).join('');
+    + horas.slice(0,-1).map(h=>`<b class="meia" style="left:${((h+0.5-hIni)/(hFim-hIni)*100).toFixed(2)}%"></b>`).join('')
+    // linhas de 10 em 10 minutos (as de :30 já estão acima)
+    + horas.slice(0,-1).flatMap(h=>[10,20,40,50].map(mi=>`<b class="min" style="left:${((h+mi/60-hIni)/(hFim-hIni)*100).toFixed(3)}%"></b>`)).join('');
   const lin = l=>{ const parado = l.turno>0 ? 1-l.contando/l.turno : 0;
     return `<div class="dp-tl">
       <span class="as-nome">${irEsc(irProdNome(l.u))}</span>
@@ -8854,7 +8950,7 @@ function irDpTurno(d){
       <span class="as-qt">${Math.floor(l.contando/60)}h${String(Math.round(l.contando%60)).padStart(2,'0')}</span>
       <span class="as-pct ${parado>0.25?'bad':''}">${irFmtPct(parado)}</span>
     </div>`; };
-  return irDpPainel('Turno do dia', filtro + irDpLeg('var(--dx-local,#001A72)','contando')+irDpLeg('var(--surface2)','sem local aberto'),
+  return irDpPainel('Tempo de Ociosidade', filtro + irDpLeg('var(--dx-local,#001A72)','contando')+irDpLeg('var(--surface2)','sem local aberto'),
     `<div class="dp-tl dp-tl-eixo"><span></span><div class="dp-tl-horas">${horas.map(h=>`<span style="left:${((h-hIni)/(hFim-hIni)*100).toFixed(2)}%">${String(h).padStart(2,'0')}h</span>`).join('')}</div><span class="as-qt"><small>início</small></span><span class="as-qt"><small>fim</small></span><span class="as-qt"><small>contando</small></span><span class="as-qt"><small>parado</small></span></div>
      <div class="as-lista dp-tl-lista">${linhas.map(lin).join('') || '<p class="field-hint">Ninguém marcado no filtro Equipe.</p>'}</div>`);
 }
