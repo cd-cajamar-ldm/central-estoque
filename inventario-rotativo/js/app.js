@@ -823,7 +823,7 @@ function irRenderImportacao(){
         <span>Cada arquivo é reconhecido pelo nome e vai pro lugar certo, inclusive quando vem em partes. Ou clique pra escolher.</span>
       </div>
       ${faltando.length ? '' : `<p class="field-hint imp-pronto">Todas as planilhas obrigatórias estão aqui.</p>`}
-      <div class="imp-lista">${IR_FILE_TYPES.map(linha).join('')}</div>
+      <div class="imp-lista">${IR_FILE_TYPES.filter(t=>t.key!=='f390').map(linha).join('')}</div>
       ${irRenderCicloDetectado()}
       <div class="two-col" style="margin-top:4px;">
         <div><label>Número do ciclo</label><input type="number" id="ir-inp-ciclo" min="1" value="${(()=>{
@@ -851,12 +851,7 @@ function irRenderImportacao(){
           : `<p class="field-hint" style="margin-top:14px;">Faltam ${faltando.map(t=>irEsc(t.label)).join(', ')} pra liberar o processamento.</p>`
       }
     </details>
-    ${irRenderBasesAvulsas()}
-    ${(()=>{ const n = irItensSemPrecoResumo();
-      return n ? `<p class="field-hint imp-sem-preco">⚠️ ${irFmtInt(n)} itens divergiram em peça e ficaram sem preço — o valor divergente deles sai R$ 0,00 até a valoração ser corrigida na SIGEQ278 ou na ZBIQ0051.</p>` : ''; })()}
-    ${irRenderDestino843()}
-    ${irRenderDiagBanco()}
-  `;
+  `; // QRY0390 e QRY410 entram só pela pasta conectada (automático); sem textos de diagnóstico no rodapé.
 }
 /* Uma linha dizendo o que o navegador realmente guardou. Quando um ciclo "some"
    da tela, é isso que separa as duas causas possíveis: o banco esvaziou de fato
@@ -1178,7 +1173,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v326';
+const IR_APP_VERSION = 'v327';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
