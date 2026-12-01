@@ -1786,7 +1786,7 @@ table.bt-table tfoot td{
 @keyframes anLaser{ from{ transform:translateY(0); } to{ transform:translateY(40px); } }
 @keyframes anCheck{ 0%{ stroke-dashoffset:40; } 40%,80%{ stroke-dashoffset:0; } 100%{ stroke-dashoffset:-40; } }
 @keyframes anFumo{ 0%{ transform:translateY(0); opacity:.9; } 100%{ transform:translateY(-22px); opacity:0; } }
-@media(prefers-reduced-motion:reduce){ .rp-setor-fundo *{ animation:none !important; } }
+/* animações das cenas ficam sempre em looping (decisão do usuário), mesmo com "reduzir movimento" no sistema */
 
 /* Indicadores de transitórios */
 .ix{ display:flex; flex-direction:column; gap:16px; }
