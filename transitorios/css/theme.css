@@ -215,7 +215,9 @@ button{ font-family:inherit; cursor:pointer; }
 .topbar h1{ font-family:'Poppins',sans-serif; font-size:19px; font-weight:800; color:var(--ink); letter-spacing:-.01em; }
 /* Duas engrenagens girando sozinhas, sem depender de hover/clique — reforça o
    tema oficina/mecânica no espaço vazio do topbar, igual ao Inventário. */
-.topbar-gears{ position:relative; width:94px; height:50px; flex-shrink:0; margin-left:auto; }
+.topbar-atualizacao{ margin-left:auto; font-size:12.5px; font-weight:600; color:var(--ink-soft,var(--ink)); opacity:.8; white-space:nowrap; }
+.topbar-atualizacao:empty{ display:none; }
+.topbar-gears{ position:relative; width:94px; height:50px; flex-shrink:0; }
 .tb-gear{ position:absolute; filter:drop-shadow(0 1px 2px rgba(0,0,0,.2)); }
 .tb-gear-big{ width:38px; height:38px; left:0; top:6px; color:var(--orange); animation:tbGearCW 22s linear infinite; }
 .tb-gear-small{ width:24px; height:24px; left:32px; top:22px; color:var(--blue); animation:tbGearCCW 15s linear infinite; }
