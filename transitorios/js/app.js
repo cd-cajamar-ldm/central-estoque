@@ -13,13 +13,14 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v17';
+const IR_APP_VERSION = 'v18';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
   transEmail:null, transEmailAberto:false, transHistorico:null, _transSnapDia:null,
   div410Cache:null, _itemInfo:null, _itemInfoLoading:false,
   est390Ficha:null, est390File:null, est390Processing:false, est390Progress:{stage:'', pct:0},
+  q14:null, _q14Ids:null, q14File:null, q14Processing:false,
   est160File:null, est160Processing:false, est160Progress:{stage:'', pct:0},
   net410File:null, net410Processing:false, net410Progress:{stage:'', pct:0},
   net410Anos:[], net410AnoSel:null, net410Data:null,
@@ -340,7 +341,27 @@ function irTransClasseChave(c){
   const k = String(c||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
   return k || '_SEM';
 }
+/* QRY0014: o Grupo Classe TRAN diz quais endereços são transitórios. Com ela
+   carregada, tudo que não é TRAN fica fora dos transitórios (é armazenagem,
+   picking, etc.), qualquer que seja a classe local. Sem ela, vale a regra antiga. */
+function irTransCarregaQ14(q){
+  IR.q14 = q || null;
+  IR._q14Ref = null;
+  IR._q14Ids = q && q.tran && q.tran.length ? new Set(q.tran.map(t=>String(t.id))) : null;
+  IR._transGanhoLocal = null;
+}
+// A QRY0014 só vale se casar com o estoque: se nenhum endereço da 390 aparece nela
+// (ID diferente, arquivo errado), ignora o filtro em vez de esvaziar o dash.
+function irTransQ14Ativa(){
+  if(!IR._q14Ids || !IR.est390Locais) return false;
+  if(IR._q14Ref !== IR.est390Locais){
+    IR._q14Ref = IR.est390Locais;
+    IR._q14Casa = IR.est390Locais.some(l=>IR._q14Ids.has(String(l.local)));
+  }
+  return IR._q14Casa;
+}
 function irTransSetorDe(l){
+  if(IR._q14Ids && irTransQ14Ativa() && !IR._q14Ids.has(String(l.local))) return 'COLETA';
   const cfg = (IR.transClasses||{})[irTransClasseChave(l.clal)];
   if(cfg){
     if(cfg.coleta) return 'COLETA';
@@ -1552,6 +1573,28 @@ function irUpdateProgressUI390(){
 function irOnFile160(f){ if(!f) return; IR.est160File = f; irRenderView(); }
 function irOnDropFile160(e){ e.preventDefault(); const f = e.dataTransfer.files[0]; if(f) irOnFile160(f); }
 function irRemoveFile160(){ IR.est160File = null; irRenderView(); }
+function irProcessar14(){
+  if(IR.q14Processing || !IR.q14File) return Promise.resolve(false);
+  IR.q14Processing = true;
+  return IR.q14File.arrayBuffer().then(buf=>new Promise(resolve=>{
+    const worker = irNovoWorker();
+    worker.onmessage = async ev=>{
+      const msg = ev.data;
+      if(msg.type==='error14'){
+        IR.q14Processing = false; worker.terminate();
+        irShowToast('Erro na QRY0014: '+msg.message, true); resolve(false);
+      } else if(msg.type==='done14'){
+        if(window.LDM_NUVEM) LDM_NUVEM.marcar();
+        IR.q14Processing = false; worker.terminate();
+        irTransCarregaQ14(await irGetConfig('transitorio-q14'));
+        IR.q14File = null; IR._transGanhos = null;
+        irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRAN) na QRY0014.');
+        irRenderView(); resolve(true);
+      }
+    };
+    worker.postMessage({type:'process14', buf14:buf}, [buf]);
+  })).catch(err=>{ IR.q14Processing = false; irShowToast('Erro na QRY0014: '+err.message, true); return false; });
+}
 function irProcessar160(){
   if(IR.est160Processing || !IR.est160File) return Promise.resolve(false);
   IR.est160Processing = true; IR.est160Progress = {stage:'Lendo arquivo...', pct:0};
@@ -1707,6 +1750,8 @@ function irRenderBasesAvulsas(){
    config 'transitorio-almox', que vai para a nuvem com as outras configs.
    Quem só visualiza não importa nada. */
 const IR_ALMOX = [
+  // QRY0014 vem primeiro: diz quais endereços são transitórios (grupo TRAN).
+  {id:'QRY0014', set:f=>{ IR.q14File = f; }, proc:()=>irProcessar14(), data:()=>IR.q14 && IR.q14.importadoEm},
   {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
   // forcar: reprocessa o MESMO arquivo (mesma data de modificação) uma vez, mesmo
   // sem novidade no Almoxarifado — usado quando o processamento ganhou um dado que
@@ -1718,7 +1763,7 @@ const IR_ALMOX = [
 async function irAutoAlmox(manual){
   const A = window.LDM_ALMOX;
   if(!A || window.LDM_SOMENTE_LEITURA || IR.almoxRodando || IR.initErro) return;
-  if(IR.est390Processing || IR.est160Processing || IR.net410Processing) return;
+  if(IR.est390Processing || IR.est160Processing || IR.net410Processing || IR.q14Processing) return;
   if(!manual && window.LDM_NUVEM && LDM_NUVEM.ocupado && LDM_NUVEM.ocupado()) return;
   IR.almoxRodando = true; if(manual) irRenderView();
   let feitos = 0;
@@ -1833,6 +1878,7 @@ async function irInit(){
     IR.transSetores = await irSeedTransSetoresIfEmpty();
     IR.transNomes = await irGetConfig('transitorio-nomes') || {};
     IR.transClasses = await irGetConfig('transitorio-classes') || {};
+    irTransCarregaQ14(await irGetConfig('transitorio-q14'));
     IR.transEmail = await irGetConfig('transitorio-email');
     IR.est390Ficha = await irGetConfig('estoque390-ficha');
     IR.transHistorico = await irGetTransHistoricoTodos();

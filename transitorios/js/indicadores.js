@@ -167,6 +167,7 @@ function irRenderTransIndicadores(){
       <section class="ix-card"><h3>Saúde da base</h3><div class="ix-chips">
         <div><span>Sem setor (sem classe)</span><b class="${semSetor>0?'ix-ruim':''}">${semSetor>0 ? irFmtMoney(semSetor) : 'ok'}</b></div>
         <div><span>Saldo sem data de movimento</span><b class="${D.semData.valor>1?'ix-ruim':''}">${D.semData.valor>1 ? irFmtMoney(D.semData.valor) : 'ok'}</b></div>
+        <div><span>Endereços TRAN (QRY0014)</span><b class="${IR.q14 && !irTransQ14Ativa() ? 'ix-ruim' : ''}">${IR.q14 ? (irTransQ14Ativa() ? irFmtInt(IR.q14.tran.length)+' · '+irFmtInt(IR.q14.tran.filter(t=>t.ocupado).length)+' ocupados' : 'não casa com o estoque') : 'não importada'}</b></div>
         <div><span>Classes marcadas como coleta</span><b>${irFmtInt(Object.values(IR.transClasses||{}).filter(f=>f.coleta).length)}</b></div>
         <div><span>Estoque de</span><b>${irEsc((IR.est390Meta||{}).importadoEm ? new Date(IR.est390Meta.importadoEm).toLocaleString('pt-BR') : '—')}</b></div>
       </div></section>
