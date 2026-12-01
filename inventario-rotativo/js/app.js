@@ -298,6 +298,64 @@ async function irInit(){
   // revogada, política nova, arquivo só na nuvem), isso não pode impedir o app
   // de abrir — é conveniência, não dependência.
   irPastaCarregar().catch(()=>{});
+  // Almoxarifado da Oficina: QRY0390 / QRY0160 / QRY410 entram sozinhas (ver irAutoAlmox).
+  setTimeout(()=>{ irAutoAlmox(false); setInterval(()=>irAutoAlmox(false), 15*60*1000); }, 4000);
+}
+/* ---------- Atualização automática pelo Almoxarifado da Oficina ----------
+   O Almoxarifado guarda neste navegador a cópia mais nova de cada relatório da
+   pasta Bases (mesmo banco para todos os apps da Oficina). Ao abrir o app e a cada
+   15 min, se lá houver um arquivo MAIS NOVO que o último importado aqui, ele é
+   processado sozinho, na ordem 390 → 160 → 410. A QRY410 também é refeita quando a
+   base salva não tem as linhas do Net (base antiga) — a tela nunca fica sem Net.
+   Quem só visualiza não importa nada. Data do último arquivo usado: config
+   'inventario-almox'. */
+const IR_ALMOX = [
+  {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
+  {id:'QRY0160', set:f=>{ IR.est160File = f; }, proc:()=>irProcessar160(), data:()=>IR.est390Meta && IR.est390Meta.fonte==='160' && IR.est390Meta.importadoEm},
+  {id:'QRY410', set:f=>{ IR.net410File = f; }, proc:()=>irProcessar410(),
+    data:()=>IR.net410Data && (IR.net410Data.linhasLogica||[]).length ? IR.net410Data.processedAt : '',
+    precisa:()=>!(IR.net410Anos||[]).length || !IR.net410Data || !(IR.net410Data.linhasLogica||[]).length}
+];
+async function irAutoAlmox(manual){
+  const A = window.LDM_ALMOX;
+  if(!A){ if(manual) irShowToast('Almoxarifado da Oficina indisponível neste navegador.', true); return; }
+  if(window.LDM_SOMENTE_LEITURA || IR.almoxRodando || IR.initErro) return;
+  if(IR.est390Processing || IR.est160Processing || IR.net410Processing || IR.processing) return;
+  IR.almoxRodando = true; if(manual) irRenderView();
+  let feitos = 0;
+  try{
+    try{
+      const h = await A.pastaSalva();
+      if(h && await A.permissao(h, false)==='granted') await A.lerPasta(h);
+    }catch(e){ /* sem pasta neste navegador: usa o que o Almoxarifado já tiver */ }
+    const usados = await irGetConfig('inventario-almox') || {};
+    for(const b of IR_ALMOX){
+      let a = null;
+      try{
+        const p = await A.pacote(b.id);
+        const arqs = p.arquivos || [];
+        a = arqs.filter(x=>/\.xls[xm]?$/i.test(x.nome))[0] || (arqs.length===1 ? arqs[0] : null);
+      }catch(e){}
+      if(!a) continue;
+      const jaTem = Math.max(usados[b.id]||0, Date.parse(b.data()||'')||0);
+      const forcar = b.precisa && b.precisa();
+      if(!(a.modificado > jaTem) && !forcar && !manual) continue;
+      if(!(a.modificado > jaTem) && !forcar && manual && usados[b.id]===a.modificado) continue;
+      b.set(new File([a.blob], a.nome, {lastModified:a.modificado}));
+      const ok = await b.proc();
+      // grava mesmo se falhou: não tenta o mesmo arquivo de novo até chegar um mais novo
+      usados[b.id] = a.modificado;
+      await irSetConfig('inventario-almox', usados);
+      if(ok) feitos++;
+      else break; // uma base que falhou derruba as seguintes, que dependem dela
+    }
+    if(manual && !feitos) irShowToast('Nada novo no Almoxarifado: as bases já estão em dia.');
+  }catch(e){
+    if(manual) irShowToast('Não deu para ler o Almoxarifado: '+(e.message||e), true);
+  }finally{
+    IR.almoxRodando = false;
+    if(manual || feitos) irRenderView();
+  }
 }
 async function irLoadCicloData(cicloId, opts){
   /* Primeiro o leve (indicadores — é o que o Dashboard desenha); o pesado
@@ -1173,7 +1231,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v328';
+const IR_APP_VERSION = 'v329';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
