@@ -1,0 +1,70 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicador 3 · Cartões por setor</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--laranja:#FE5000;--azul:#001A72;--verde:#1F8A52;--verm:#C83812;--ink:#1D1F2A;--soft:#6B7280}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+h1,h2,h3,.pp{font-family:Poppins,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:linear-gradient(180deg,#EEF1F7,#E3E8F3);min-height:100vh}
+.w{padding:20px 28px}
+.hero{display:flex;gap:14px;align-items:stretch;margin-bottom:16px}
+.big{flex:1.4;background:linear-gradient(120deg,#001A72,#1B3FB8);color:#fff;border-radius:20px;padding:18px 22px;position:relative;overflow:hidden}
+.big small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#C9D1EC}.big b{display:block;font:800 40px Poppins;margin:2px 0}
+.big svg{position:absolute;right:0;bottom:0;width:55%;height:70%;opacity:.9}.big .sp{stroke:#FF9A6B;stroke-width:3;fill:none;stroke-dasharray:600;stroke-dashoffset:600;animation:traca 2.4s .3s forwards}.big .ar{fill:url(#gg);opacity:0;animation:aparece 1s 1.6s forwards}
+@keyframes traca{to{stroke-dashoffset:0}}@keyframes aparece{to{opacity:.6}}
+.mini{flex:1;background:#fff;border-radius:20px;padding:16px 18px;box-shadow:0 12px 28px -18px rgba(0,26,114,.4);border-top:5px solid var(--laranja);opacity:0;transform:translateY(14px);animation:sobe .6s forwards}
+.mini.v{border-color:var(--verm)}.mini.g{border-color:var(--verde)}.mini.a{border-color:var(--azul)}
+.mini small{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.mini b{display:block;font:700 24px Poppins}.mini i{font-style:normal;font-size:12px;color:var(--soft)}
+@keyframes sobe{to{opacity:1;transform:none}}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.cd{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 14px 30px -20px rgba(0,26,114,.4);opacity:0;transform:translateY(20px) scale(.97);animation:sobe .6s forwards;transition:transform .2s,box-shadow .2s}
+.cd:hover{transform:translateY(-4px)!important;box-shadow:0 22px 40px -18px rgba(0,26,114,.5)}
+.ch{padding:11px 14px;color:#fff;display:flex;justify-content:space-between;align-items:center;position:relative;overflow:hidden}
+.ch:before{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff22 50%,transparent 70%);transform:translateX(-100%);animation:brilho 4.5s infinite}
+@keyframes brilho{to{transform:translateX(100%)}}
+.ch b{font:700 14px Poppins}.ch small{font-size:11px;opacity:.85;display:block}.ch em{font-style:normal;font-size:24px}
+.chart{display:flex;gap:5px;align-items:flex-end;height:96px;padding:12px 12px 0}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.col i{display:block;width:100%;border-radius:5px 5px 0 0;height:0;transition:height 1.2s cubic-bezier(.2,.8,.2,1)}
+.lab{display:flex;gap:5px;padding:4px 12px 2px;font-size:9.5px;text-align:center;color:var(--soft)}.lab div{flex:1}.lab b{display:block;font:700 10.5px Poppins;color:var(--ink)}
+.ft{display:flex;justify-content:space-between;padding:8px 14px 12px;font-size:12px;border-top:1px solid #EEF0F4;margin-top:6px}.ft b{font-family:Poppins}
+.pill{padding:2px 9px;border-radius:20px;font:700 11px Poppins}
+</style></head><body><div class="w"><div class="hero" id="hero"></div><div class="grid" id="gr"></div></div>
+<script>
+const DIAS=['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+const SETORES=[
+ {k:'C.E',n:'Controle de Estoque',cor:'#001A72',ic:'📋',p:[12,18,6,4,2,9,11,140],v:[4200,9800,3100,2200,1400,18000,22000,310000]},
+ {k:'INB',n:'Inbound',cor:'#2E6F9E',ic:'📥',p:[151,251,1,26,1,84,31,2834],v:[10935,228071,3004,1704,1134,91645,10500,745486]},
+ {k:'OUT',n:'Outbound',cor:'#B3261E',ic:'📤',p:[40,22,0,3,9,5,0,310],v:[8000,6000,0,2500,9000,3000,0,60000]},
+ {k:'TRP',n:'Transporte',cor:'#1F8A52',ic:'🚚',p:[6,4,2,0,0,0,12,320],v:[5000,3000,1000,0,0,0,8000,210000]},
+ {k:'REV',n:'Reversa',cor:'#B8860B',ic:'🔄',p:[120,310,0,0,0,40,90,980],v:[9000,84000,0,0,0,55000,8000,900000]},
+ {k:'TSF',n:'Transferência',cor:'#6B4EA6',ic:'🔁',p:[15,30,12,8,5,20,35,610],v:[12000,25000,9000,6000,4000,16000,28000,430000]},
+ {k:'TRN',n:'Transitório',cor:'#0F6E8C',ic:'📦',p:[0,1,0,0,0,0,0,12],v:[0,2000,0,0,0,0,0,18000]}
+];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+SETORES.forEach(s=>{s.vt=sum(s.v);s.pt=sum(s.p);s.fora=sum(s.v.slice(2));s.pf=s.vt?s.fora/s.vt:0;});
+const TOT={vt:sum(SETORES.map(s=>s.vt)),pt:sum(SETORES.map(s=>s.pt)),fora:sum(SETORES.map(s=>s.fora)),
+  vd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.v[i]))),pd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.p[i])))};
+TOT.pf=TOT.fora/TOT.vt; TOT.risco=TOT.vd[7]*0.55; TOT.idade=34; TOT.dup=TOT.vt*0.074; TOT.end=186;
+const BRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const INT=n=>Math.round(n).toLocaleString('pt-BR');
+const CURTO=n=>{const a=Math.abs(n);return a>=1e6?'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil':'R$ '+Math.round(n)};
+const PCT=n=>Math.round(n*100)+'%';
+function contar(el,fim,fmt,ms=1400){const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(fim*e);if(p<1)requestAnimationFrame(f)})(t0)}
+document.querySelectorAll('[data-count]').forEach(el=>{const f={brl:BRL,int:INT,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt||'int'];contar(el,+el.dataset.count,f)});
+
+document.getElementById('hero').innerHTML=`<div class="big"><small>Saldo parado em transitórios</small><b data-count="${TOT.vt}" data-fmt="brl">0</b><span style="font-size:13px;color:#C9D1EC">${INT(TOT.pt)} peças · ${TOT.end} endereços · ${SETORES.length} setores</span>
+<svg viewBox="0 0 300 100" preserveAspectRatio="none"><defs><linearGradient id="gg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#FF9A6B"/><stop offset="1" stop-color="#FF9A6B00"/></linearGradient></defs><path class="ar" d="M0 80 L40 70 L80 76 L120 55 L160 60 L200 38 L240 44 L300 18 L300 100 L0 100Z"/><path class="sp" d="M0 80 L40 70 L80 76 L120 55 L160 60 L200 38 L240 44 L300 18"/></svg></div>
+<div class="mini v" style="animation-delay:.1s"><small>Fora do prazo</small><b data-count="${TOT.pf*100}" data-fmt="pct">0</b><i>${BRL(TOT.fora)}</i></div>
+<div class="mini" style="animation-delay:.2s"><small>Risco · 30 d +</small><b>${CURTO(TOT.risco)}</b><i>${PCT(TOT.risco/TOT.vt)} do saldo</i></div>
+<div class="mini a" style="animation-delay:.3s"><small>Idade média</small><b data-count="${TOT.idade}" data-fmt="dias">0</b><i>ponderada pelo valor</i></div>
+<div class="mini g" style="animation-delay:.4s"><small>Prov. duplicidade</small><b>${CURTO(TOT.dup)}</b><i>${PCT(TOT.dup/TOT.vt)} do saldo</i></div>`;
+document.querySelectorAll('#hero [data-count]').forEach(el=>{const f={brl:BRL,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt];contar(el,+el.dataset.count,f)});
+document.getElementById('gr').innerHTML=SETORES.map((s,r)=>{const m=Math.max(...s.v,1);return `<div class="cd" style="animation-delay:${300+r*90}ms"><div class="ch" style="background:linear-gradient(110deg,${s.cor},${s.cor}CC)"><div><b>${s.n}</b><small>${CURTO(s.vt)} · ${INT(s.pt)} peças</small></div><em>${s.ic}</em></div>
+<div class="chart">${s.v.map((v,i)=>`<div class="col" title="${DIAS[i]}: ${BRL(v)}"><i data-h="${v?Math.max(5,v/m*100):0}" style="background:${i<2?'#1F8A52':i<5?'#F2A900':'#C83812'};transition-delay:${r*80+i*70}ms"></i></div>`).join('')}</div>
+<div class="lab">${s.v.map((v,i)=>`<div><b>${DIAS[i]}</b>${s.p[i]?INT(s.p[i]):'·'}</div>`).join('')}</div>
+<div class="ft"><span>Fora do prazo</span><span class="pill" style="background:${s.pf>.5?'#FBE1DC':'#E4F3EA'};color:${s.pf>.5?'#C83812':'#1F8A52'}">${PCT(s.pf)}</span><b>${CURTO(s.fora)}</b></div></div>`}).join('');
+setTimeout(()=>document.querySelectorAll('.col i').forEach(i=>i.style.height=i.dataset.h+'%'),400);
+</script></body></html>

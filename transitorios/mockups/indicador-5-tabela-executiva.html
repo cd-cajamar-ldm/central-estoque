@@ -1,0 +1,73 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicador 5 · Tabela executiva</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--laranja:#FE5000;--azul:#001A72;--verde:#1F8A52;--verm:#C83812;--ink:#1D1F2A;--soft:#6B7280}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+h1,h2,h3,.pp{font-family:Poppins,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:#F3F5FA;min-height:100vh}
+.hd{background:#fff;border-bottom:3px solid var(--laranja);padding:14px 30px;display:flex;justify-content:space-between;align-items:center}
+.hd h1{font-size:19px;color:var(--azul)}.hd small{color:var(--soft);font-size:12px}
+.hd .lg{display:flex;gap:16px;font-size:12px;color:var(--soft)}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.w{padding:18px 30px}
+.kp{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.k{background:#fff;border-radius:14px;padding:12px 14px;border:1px solid #E7EAF2;position:relative;overflow:hidden;opacity:0;transform:translateY(12px);animation:sobe .55s forwards}
+@keyframes sobe{to{opacity:1;transform:none}}
+.k:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--azul))}
+.k span{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.k b{display:block;font:700 22px Poppins;margin:2px 0}.k i{font-style:normal;font-size:11.5px;color:var(--soft)}
+.k svg{position:absolute;right:8px;bottom:6px;width:70px;height:26px}.k svg path{fill:none;stroke:var(--c,var(--azul));stroke-width:2;stroke-dasharray:200;stroke-dashoffset:200;animation:traca 1.8s .5s forwards}@keyframes traca{to{stroke-dashoffset:0}}
+.tb{background:#fff;border-radius:18px;padding:6px 8px;box-shadow:0 14px 34px -22px rgba(0,26,114,.35);border:1px solid #E7EAF2}
+table{width:100%;border-collapse:collapse}
+thead th{font:700 10.5px Poppins;letter-spacing:.06em;text-transform:uppercase;color:#fff;padding:9px 6px}
+thead .s{background:var(--azul);text-align:left;padding-left:14px;border-radius:12px 0 0 0}thead .ok{background:var(--verde)}thead .at{background:var(--verm)}thead .t{background:var(--laranja)}thead .t:last-child{border-radius:0 12px 0 0}
+tbody tr{opacity:0;transform:translateX(-18px);animation:ent .5s forwards;transition:background .15s}
+@keyframes ent{to{opacity:1;transform:none}}
+tbody tr:hover{background:#F6F8FD}
+td{padding:7px 6px;border-bottom:1px solid #EEF0F6;text-align:center;vertical-align:middle}
+td.nm{text-align:left;padding-left:14px;font:700 13px Poppins;white-space:nowrap}td.nm i{display:inline-block;width:4px;height:26px;border-radius:3px;vertical-align:middle;margin-right:10px}
+td.nm small{display:block;font:500 11px Inter;color:var(--soft);margin-left:14px}
+.c b{display:block;font:700 13.5px Poppins}.c small{font-size:11px;color:var(--soft)}
+.c .b{height:5px;border-radius:4px;margin:4px auto 0;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+td.zero{color:#C7CCDA}
+.chip{display:inline-block;padding:3px 10px;border-radius:20px;font:700 12px Poppins}
+tfoot td{background:#F1F4FB;font:800 13px Poppins;padding:10px 6px;border-bottom:0}tfoot td:first-child{border-radius:0 0 0 12px}tfoot td:last-child{border-radius:0 0 12px 0}
+tfoot small{display:block;font:500 11px Inter;color:var(--soft)}
+.sp{width:80px;height:26px}.sp path{fill:none;stroke-width:2;stroke-dasharray:140;stroke-dashoffset:140;animation:traca 1.6s .8s forwards}
+</style></head><body><div class="hd"><div><h1>Transitórios por setor · uma página</h1><small>Valor e peças por dia de parada · CD Cajamar</small></div><div class="lg"><span><i style="background:#1F8A52"></i>no prazo (D0–D+1)</span><span><i style="background:#C83812"></i>fora do prazo</span></div></div>
+<div class="w"><div class="kp" id="kp"></div><div class="tb"><table id="t"></table></div></div>
+<script>
+const DIAS=['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+const SETORES=[
+ {k:'C.E',n:'Controle de Estoque',cor:'#001A72',ic:'📋',p:[12,18,6,4,2,9,11,140],v:[4200,9800,3100,2200,1400,18000,22000,310000]},
+ {k:'INB',n:'Inbound',cor:'#2E6F9E',ic:'📥',p:[151,251,1,26,1,84,31,2834],v:[10935,228071,3004,1704,1134,91645,10500,745486]},
+ {k:'OUT',n:'Outbound',cor:'#B3261E',ic:'📤',p:[40,22,0,3,9,5,0,310],v:[8000,6000,0,2500,9000,3000,0,60000]},
+ {k:'TRP',n:'Transporte',cor:'#1F8A52',ic:'🚚',p:[6,4,2,0,0,0,12,320],v:[5000,3000,1000,0,0,0,8000,210000]},
+ {k:'REV',n:'Reversa',cor:'#B8860B',ic:'🔄',p:[120,310,0,0,0,40,90,980],v:[9000,84000,0,0,0,55000,8000,900000]},
+ {k:'TSF',n:'Transferência',cor:'#6B4EA6',ic:'🔁',p:[15,30,12,8,5,20,35,610],v:[12000,25000,9000,6000,4000,16000,28000,430000]},
+ {k:'TRN',n:'Transitório',cor:'#0F6E8C',ic:'📦',p:[0,1,0,0,0,0,0,12],v:[0,2000,0,0,0,0,0,18000]}
+];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+SETORES.forEach(s=>{s.vt=sum(s.v);s.pt=sum(s.p);s.fora=sum(s.v.slice(2));s.pf=s.vt?s.fora/s.vt:0;});
+const TOT={vt:sum(SETORES.map(s=>s.vt)),pt:sum(SETORES.map(s=>s.pt)),fora:sum(SETORES.map(s=>s.fora)),
+  vd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.v[i]))),pd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.p[i])))};
+TOT.pf=TOT.fora/TOT.vt; TOT.risco=TOT.vd[7]*0.55; TOT.idade=34; TOT.dup=TOT.vt*0.074; TOT.end=186;
+const BRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const INT=n=>Math.round(n).toLocaleString('pt-BR');
+const CURTO=n=>{const a=Math.abs(n);return a>=1e6?'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil':'R$ '+Math.round(n)};
+const PCT=n=>Math.round(n*100)+'%';
+function contar(el,fim,fmt,ms=1400){const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(fim*e);if(p<1)requestAnimationFrame(f)})(t0)}
+document.querySelectorAll('[data-count]').forEach(el=>{const f={brl:BRL,int:INT,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt||'int'];contar(el,+el.dataset.count,f)});
+
+const SP=(arr,w=70,h=26)=>{const m=Math.max(...arr,1);return arr.map((v,i)=>(i?'L':'M')+(i*w/(arr.length-1)).toFixed(1)+' '+(h-2-v/m*(h-4)).toFixed(1)).join('')};
+const H=[310,320,305,340,330,350,345,TOT.vt/1000];
+const KK=[['Saldo parado',CURTO(TOT.vt),INT(TOT.pt)+' peças','#001A72'],['Fora do prazo',PCT(TOT.pf),CURTO(TOT.fora),'#C83812'],['Risco · 30 d +',CURTO(TOT.risco),PCT(TOT.risco/TOT.vt)+' do saldo','#FE5000'],['Idade média',TOT.idade+' dias','ponderada pelo valor','#6B4EA6'],['Prov. duplicidade',CURTO(TOT.dup),PCT(TOT.dup/TOT.vt)+' do saldo','#1F8A52'],['Endereços',TOT.end,SETORES.length+' setores','#0F6E8C']];
+document.getElementById('kp').innerHTML=KK.map((k,i)=>`<div class="k" style="--c:${k[3]};animation-delay:${i*80}ms"><span>${k[0]}</span><b>${k[1]}</b><i>${k[2]}</i><svg viewBox="0 0 70 26"><path d="${SP(H.map((x,j)=>x*(1+Math.sin(j+i)*.08)))}"/></svg></div>`).join('');
+const mx=Math.max(...SETORES.flatMap(s=>s.v));
+let h='<thead><tr><th class="s">Setor</th>'+DIAS.map((d,i)=>`<th class="${i<2?'ok':'at'}">${d}</th>`).join('')+'<th class="t">Total</th><th class="t">Fora</th><th class="t">Tendência</th></tr></thead><tbody>';
+SETORES.forEach((s,r)=>{h+=`<tr style="animation-delay:${300+r*90}ms"><td class="nm"><i style="background:${s.cor}"></i>${s.n}<small>${INT(s.pt)} peças</small></td>`+s.v.map((v,i)=>v?`<td class="c"><b>${CURTO(v).replace('R$ ','')}</b><small>${INT(s.p[i])} pç</small><div class="b" data-w="${Math.max(8,v/mx*100)}" style="background:${i<2?'#1F8A52':'#C83812'};transition-delay:${400+r*90+i*50}ms"></div></td>`:'<td class="zero">–</td>').join('')+`<td class="c"><b>${CURTO(s.vt)}</b><small>${INT(s.pt)} pç</small></td><td><span class="chip" style="background:${s.pf>.5?'#FBE1DC':s.pf>.25?'#FFE9DD':'#E4F3EA'};color:${s.pf>.5?'#C83812':s.pf>.25?'#C25A1E':'#1F8A52'}">${PCT(s.pf)}</span></td><td><svg class="sp" viewBox="0 0 80 26"><path d="${SP(s.v,80)}" stroke="${s.cor}"/></svg></td></tr>`});
+h+=`</tbody><tfoot><tr><td style="text-align:left;padding-left:14px">Total</td>`+TOT.vd.map((v,i)=>`<td>${CURTO(v).replace('R$ ','')}<small>${INT(TOT.pd[i])} pç</small></td>`).join('')+`<td>${CURTO(TOT.vt)}<small>${INT(TOT.pt)} pç</small></td><td><span class="chip" style="background:#FBE1DC;color:#C83812">${PCT(TOT.pf)}</span></td><td></td></tr></tfoot>`;
+document.getElementById('t').innerHTML=h;
+setTimeout(()=>document.querySelectorAll('.b').forEach(b=>b.style.width=b.dataset.w*.7+'%'),500);
+</script></body></html>

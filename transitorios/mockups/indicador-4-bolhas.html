@@ -1,0 +1,69 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicador 4 · Bolhas</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--laranja:#FE5000;--azul:#001A72;--verde:#1F8A52;--verm:#C83812;--ink:#1D1F2A;--soft:#6B7280}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+h1,h2,h3,.pp{font-family:Poppins,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:radial-gradient(circle at 20% 0%,#fff,#E9EDF7 60%);min-height:100vh}
+.w{padding:20px 30px}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.hd h1{font-size:22px;color:var(--azul)}.hd small{color:var(--soft);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.hero{display:grid;grid-template-columns:260px repeat(4,1fr);gap:14px;margin-bottom:16px}
+.ring{background:#fff;border-radius:22px;padding:14px;display:flex;align-items:center;gap:12px;box-shadow:0 14px 30px -18px rgba(0,26,114,.4)}
+.ring svg{width:86px;height:86px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:11}.ring .fg{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:252;stroke-dashoffset:252;transition:stroke-dashoffset 1.8s cubic-bezier(.2,.8,.2,1)}
+.ring b{font:800 30px Poppins;color:var(--verm);display:block}.ring span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.k{background:#fff;border-radius:18px;padding:14px 16px;box-shadow:0 12px 26px -18px rgba(0,26,114,.4);opacity:0;transform:translateY(14px);animation:sobe .6s forwards}
+@keyframes sobe{to{opacity:1;transform:none}}
+.k span{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}.k b{display:block;font:700 23px Poppins;color:var(--azul)}.k i{font-style:normal;font-size:12px;color:var(--soft)}
+.card{background:#fff;border-radius:22px;padding:16px 18px 10px;box-shadow:0 18px 40px -24px rgba(0,26,114,.4)}
+.m{display:grid;grid-template-columns:150px repeat(8,1fr) 90px;align-items:center}
+.m .hh{font:700 11px Poppins;text-align:center;padding:6px;color:var(--soft);letter-spacing:.06em}.m .hh.ok{color:var(--verde)}.m .hh.at{color:var(--verm)}
+.m .nm{font:700 13px Poppins;display:flex;gap:8px;align-items:center;height:78px}.m .nm i{width:10px;height:10px;border-radius:50%}
+.m .cell{height:78px;display:flex;align-items:center;justify-content:center;border-left:1px dashed #E3E8F3}
+.bub{border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:700 12px Poppins;transform:scale(0);animation:balao .8s cubic-bezier(.2,1.5,.4,1) forwards;position:relative;cursor:default}
+.bub small{font:500 9.5px Inter;opacity:.9}
+.bub.crit:after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid #C83812;animation:onda 1.8s infinite}
+@keyframes balao{to{transform:scale(1)}}@keyframes onda{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+.bub:hover{filter:brightness(1.1);z-index:5}.bub:hover:before{content:attr(data-t);position:absolute;bottom:105%;white-space:nowrap;background:#1D1F2A;color:#fff;padding:5px 9px;border-radius:8px;font:600 11px Inter}
+.tt{text-align:right;font:700 12px Poppins;padding-right:6px}.tt small{display:block;font:500 11px Inter;color:var(--soft)}
+.lin{grid-column:1/-1;height:1px;background:#EEF0F6}
+</style></head><body><div class="w"><div class="hd"><div><small>Pendência de movimentação · CD Cajamar</small><h1>Onde está o dinheiro parado</h1></div><small>tamanho da bolha = valor · número = peças</small></div>
+<svg width="0" height="0"><defs><linearGradient id="rg"><stop offset="0" stop-color="#FE5000"/><stop offset="1" stop-color="#C83812"/></linearGradient></defs></svg>
+<div class="hero" id="hero"></div><div class="card"><div class="m" id="m"></div></div></div>
+<script>
+const DIAS=['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+const SETORES=[
+ {k:'C.E',n:'Controle de Estoque',cor:'#001A72',ic:'📋',p:[12,18,6,4,2,9,11,140],v:[4200,9800,3100,2200,1400,18000,22000,310000]},
+ {k:'INB',n:'Inbound',cor:'#2E6F9E',ic:'📥',p:[151,251,1,26,1,84,31,2834],v:[10935,228071,3004,1704,1134,91645,10500,745486]},
+ {k:'OUT',n:'Outbound',cor:'#B3261E',ic:'📤',p:[40,22,0,3,9,5,0,310],v:[8000,6000,0,2500,9000,3000,0,60000]},
+ {k:'TRP',n:'Transporte',cor:'#1F8A52',ic:'🚚',p:[6,4,2,0,0,0,12,320],v:[5000,3000,1000,0,0,0,8000,210000]},
+ {k:'REV',n:'Reversa',cor:'#B8860B',ic:'🔄',p:[120,310,0,0,0,40,90,980],v:[9000,84000,0,0,0,55000,8000,900000]},
+ {k:'TSF',n:'Transferência',cor:'#6B4EA6',ic:'🔁',p:[15,30,12,8,5,20,35,610],v:[12000,25000,9000,6000,4000,16000,28000,430000]},
+ {k:'TRN',n:'Transitório',cor:'#0F6E8C',ic:'📦',p:[0,1,0,0,0,0,0,12],v:[0,2000,0,0,0,0,0,18000]}
+];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+SETORES.forEach(s=>{s.vt=sum(s.v);s.pt=sum(s.p);s.fora=sum(s.v.slice(2));s.pf=s.vt?s.fora/s.vt:0;});
+const TOT={vt:sum(SETORES.map(s=>s.vt)),pt:sum(SETORES.map(s=>s.pt)),fora:sum(SETORES.map(s=>s.fora)),
+  vd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.v[i]))),pd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.p[i])))};
+TOT.pf=TOT.fora/TOT.vt; TOT.risco=TOT.vd[7]*0.55; TOT.idade=34; TOT.dup=TOT.vt*0.074; TOT.end=186;
+const BRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const INT=n=>Math.round(n).toLocaleString('pt-BR');
+const CURTO=n=>{const a=Math.abs(n);return a>=1e6?'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil':'R$ '+Math.round(n)};
+const PCT=n=>Math.round(n*100)+'%';
+function contar(el,fim,fmt,ms=1400){const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(fim*e);if(p<1)requestAnimationFrame(f)})(t0)}
+document.querySelectorAll('[data-count]').forEach(el=>{const f={brl:BRL,int:INT,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt||'int'];contar(el,+el.dataset.count,f)});
+
+document.getElementById('hero').innerHTML=`<div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="#EEF0F6"/><circle class="fg" cx="50" cy="50" r="40" data-p="${TOT.pf}"/></svg><div><span>Fora do prazo</span><b>${PCT(TOT.pf)}</b></div></div>
+<div class="k" style="animation-delay:.1s"><span>Saldo parado</span><b data-count="${TOT.vt}" data-fmt="brl">0</b><i>${INT(TOT.pt)} peças</i></div>
+<div class="k" style="animation-delay:.2s"><span>Risco · 30 d +</span><b>${CURTO(TOT.risco)}</b><i>${PCT(TOT.risco/TOT.vt)} do saldo</i></div>
+<div class="k" style="animation-delay:.3s"><span>Idade média</span><b data-count="${TOT.idade}" data-fmt="dias">0</b><i>ponderada pelo valor</i></div>
+<div class="k" style="animation-delay:.4s"><span>Prov. duplicidade</span><b>${CURTO(TOT.dup)}</b><i>${PCT(TOT.dup/TOT.vt)} do saldo</i></div>`;
+document.querySelectorAll('#hero [data-count]').forEach(el=>{const f={brl:BRL,dias:v=>Math.round(v)+' dias'}[el.dataset.fmt];contar(el,+el.dataset.count,f)});
+setTimeout(()=>document.querySelector('.fg').style.strokeDashoffset=252*(1-TOT.pf),300);
+const mx=Math.max(...SETORES.flatMap(s=>s.v));
+let h='<div></div>'+DIAS.map((d,i)=>`<div class="hh ${i<2?'ok':'at'}">${d}</div>`).join('')+'<div class="hh">TOTAL</div>';
+SETORES.forEach((s,r)=>{h+=`<div class="lin"></div><div class="nm"><i style="background:${s.cor}"></i>${s.n}</div>`+s.v.map((v,i)=>{const d=v?Math.max(22,Math.sqrt(v/mx)*72):0;const cor=i<2?'#1F8A52':(i<5?'#F29F05':'#E03A12');return `<div class="cell">${v?`<div class="bub ${i==7&&v>300000?'crit':''}" data-t="${DIAS[i]} · ${BRL(v)} · ${INT(s.p[i])} peças" style="width:${d}px;height:${d}px;background:radial-gradient(circle at 30% 30%,${cor}CC,${cor});box-shadow:0 8px 18px -8px ${cor};animation-delay:${400+r*110+i*70}ms">${INT(s.p[i])}${d>40?`<small>${CURTO(v).replace('R$ ','')}</small>`:''}</div>`:''}</div>`}).join('')+`<div class="tt">${CURTO(s.vt)}<small>${INT(s.pt)} pç · ${PCT(s.pf)} fora</small></div>`});
+document.getElementById('m').innerHTML=h;
+</script></body></html>

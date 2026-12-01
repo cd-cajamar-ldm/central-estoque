@@ -1,0 +1,70 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicador 1 · Mapa de calor</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--laranja:#FE5000;--azul:#001A72;--verde:#1F8A52;--verm:#C83812;--ink:#1D1F2A;--soft:#6B7280}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+h1,h2,h3,.pp{font-family:Poppins,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:#EEF1F7}
+.top{background:linear-gradient(110deg,#001A72,#1B3FB8);color:#fff;padding:22px 30px 54px;position:relative;overflow:hidden}
+.top:after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(90deg,#FA4616,#FF7A4D,#FA4616)}
+.top h1{font-size:22px}.top small{color:#C9D1EC;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.top .glow{position:absolute;right:-80px;top:-120px;width:420px;height:420px;border-radius:50%;background:radial-gradient(#FE500055,transparent 65%);animation:flut 7s ease-in-out infinite alternate}
+@keyframes flut{to{transform:translate(-60px,40px) scale(1.15)}}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:-34px 30px 18px;position:relative;z-index:2}
+.k{background:#fff;border-radius:16px;padding:14px 16px;box-shadow:0 14px 30px -16px rgba(0,26,114,.35);border-left:5px solid var(--azul);opacity:0;transform:translateY(16px);animation:sobe .7s cubic-bezier(.2,.8,.2,1) forwards}
+.k.o{border-color:var(--laranja)}.k.v{border-color:var(--verm)}.k.g{border-color:var(--verde)}
+.k span{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.k b{display:block;font:700 26px Poppins;margin-top:2px}.k i{font-style:normal;font-size:12px;color:var(--soft)}
+@keyframes sobe{to{opacity:1;transform:none}}
+.card{margin:0 30px;background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 14px 34px -20px rgba(0,26,114,.3)}
+table{width:100%;border-collapse:separate;border-spacing:4px}
+th{font:700 11px Poppins;color:#fff;padding:8px 6px;border-radius:8px;text-transform:uppercase;letter-spacing:.05em}
+th.s{background:var(--azul);text-align:left;padding-left:14px}th.ok{background:var(--verde)}th.at{background:var(--verm)}th.t{background:var(--laranja)}
+td{text-align:center;padding:0;border-radius:10px;height:62px;vertical-align:middle}
+td.n{text-align:left;padding-left:12px;font:700 13px Poppins;background:#F4F6FB;white-space:nowrap}
+td.n i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+td.c{position:relative;opacity:0;transform:scale(.7);animation:pop .55s cubic-bezier(.2,1.3,.4,1) forwards;transition:transform .15s,box-shadow .15s;cursor:default}
+td.c:hover{transform:scale(1.08)!important;box-shadow:0 10px 24px -8px rgba(0,0,0,.35);z-index:3}
+@keyframes pop{to{opacity:1;transform:none}}
+td.c b{display:block;font:700 14px Poppins}td.c small{font-size:11px;opacity:.85}
+td.tot{background:#F4F6FB;font:700 13px Poppins}td.tot small{display:block;font:500 11px Inter;color:var(--soft)}
+.chip{display:inline-block;padding:3px 10px;border-radius:20px;font:700 12px Poppins}
+tr.fim td{background:#EAEEF8;font-weight:800;height:54px}
+.leg{display:flex;gap:18px;align-items:center;margin-top:10px;font-size:11px;color:var(--soft)}.leg i{display:inline-block;width:120px;height:8px;border-radius:6px;background:linear-gradient(90deg,#fff,#FE5000)}
+</style></head><body><div class="top"><div class="glow"></div><small>Pendência de movimentação · CD Cajamar</small><h1>Transitórios por setor — visão em uma página</h1></div>
+<div class="kpis" id="kp"></div><div class="card"><table id="tb"></table><div class="leg"><i></i> cor mais forte = mais dinheiro naquele dia · <span style="color:#1F8A52">■</span> dentro do prazo (D0–D+1) <span style="color:#C83812">■</span> fora do prazo (D+2 em diante)</div></div>
+<script>
+const DIAS=['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+const SETORES=[
+ {k:'C.E',n:'Controle de Estoque',cor:'#001A72',ic:'📋',p:[12,18,6,4,2,9,11,140],v:[4200,9800,3100,2200,1400,18000,22000,310000]},
+ {k:'INB',n:'Inbound',cor:'#2E6F9E',ic:'📥',p:[151,251,1,26,1,84,31,2834],v:[10935,228071,3004,1704,1134,91645,10500,745486]},
+ {k:'OUT',n:'Outbound',cor:'#B3261E',ic:'📤',p:[40,22,0,3,9,5,0,310],v:[8000,6000,0,2500,9000,3000,0,60000]},
+ {k:'TRP',n:'Transporte',cor:'#1F8A52',ic:'🚚',p:[6,4,2,0,0,0,12,320],v:[5000,3000,1000,0,0,0,8000,210000]},
+ {k:'REV',n:'Reversa',cor:'#B8860B',ic:'🔄',p:[120,310,0,0,0,40,90,980],v:[9000,84000,0,0,0,55000,8000,900000]},
+ {k:'TSF',n:'Transferência',cor:'#6B4EA6',ic:'🔁',p:[15,30,12,8,5,20,35,610],v:[12000,25000,9000,6000,4000,16000,28000,430000]},
+ {k:'TRN',n:'Transitório',cor:'#0F6E8C',ic:'📦',p:[0,1,0,0,0,0,0,12],v:[0,2000,0,0,0,0,0,18000]}
+];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+SETORES.forEach(s=>{s.vt=sum(s.v);s.pt=sum(s.p);s.fora=sum(s.v.slice(2));s.pf=s.vt?s.fora/s.vt:0;});
+const TOT={vt:sum(SETORES.map(s=>s.vt)),pt:sum(SETORES.map(s=>s.pt)),fora:sum(SETORES.map(s=>s.fora)),
+  vd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.v[i]))),pd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.p[i])))};
+TOT.pf=TOT.fora/TOT.vt; TOT.risco=TOT.vd[7]*0.55; TOT.idade=34; TOT.dup=TOT.vt*0.074; TOT.end=186;
+const BRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const INT=n=>Math.round(n).toLocaleString('pt-BR');
+const CURTO=n=>{const a=Math.abs(n);return a>=1e6?'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil':'R$ '+Math.round(n)};
+const PCT=n=>Math.round(n*100)+'%';
+function contar(el,fim,fmt,ms=1400){const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(fim*e);if(p<1)requestAnimationFrame(f)})(t0)}
+document.querySelectorAll('[data-count]').forEach(el=>{const f={brl:BRL,int:INT,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt||'int'];contar(el,+el.dataset.count,f)});
+
+const K=[['Saldo parado',TOT.vt,'brl','','',TOT.pt+' peças'],['Fora do prazo (48h)',TOT.pf*100,'pct','v','','%s'],['Risco · 30 d +',TOT.risco,'brl','o','',''],['Idade média',TOT.idade,'dias','','','ponderada pelo valor'],['Prov. duplicidade',TOT.dup,'brl','g','','']];
+document.getElementById('kp').innerHTML=K.map((k,i)=>`<div class="k ${k[3]}" style="animation-delay:${i*90}ms"><span>${k[0]}</span><b data-count="${k[1]}" data-fmt="${k[2]}">0</b><i>${i==0?INT(TOT.pt)+' peças':i==1?BRL(TOT.fora)+' fora':i==2?PCT(TOT.risco/TOT.vt)+' do saldo':i==3?'ponderada pelo valor':PCT(TOT.dup/TOT.vt)+' do saldo'}</i></div>`).join('');
+document.querySelectorAll('#kp [data-count]').forEach(el=>{const f={brl:BRL,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt];contar(el,+el.dataset.count,f)});
+const mx=Math.max(...SETORES.flatMap(s=>s.v));
+let h='<thead><tr><th class="s">Setor</th>'+DIAS.map((d,i)=>`<th class="${i<2?'ok':'at'}">${d}</th>`).join('')+'<th class="t">Total</th><th class="t">Fora do prazo</th></tr></thead><tbody>';
+SETORES.forEach((s,r)=>{h+=`<tr><td class="n"><i style="background:${s.cor}"></i>${s.n}</td>`+s.v.map((v,i)=>{const t=v?Math.max(.12,Math.sqrt(v/mx)):0;const bg=v?(i<2?`rgba(31,138,82,${.12+t*.6})`:`rgba(254,80,0,${.1+t*.85})`):'#F4F6FB';const cor=v&&t>.55?'#fff':'#1D1F2A';return `<td class="c" style="background:${bg};color:${cor};animation-delay:${300+r*70+i*45}ms">${v?`<b>${CURTO(v)}</b><small>${INT(s.p[i])} pç</small>`:'<small style="opacity:.4">—</small>'}</td>`}).join('')+`<td class="tot">${CURTO(s.vt)}<small>${INT(s.pt)} peças</small></td><td class="tot"><span class="chip" style="background:${s.pf>.5?'#FBE1DC':s.pf>.25?'#FFE9DD':'#E4F3EA'};color:${s.pf>.5?'#C83812':s.pf>.25?'#C25A1E':'#1F8A52'}">${PCT(s.pf)}</span></td></tr>`});
+h+=`<tr class="fim"><td class="n" style="background:#EAEEF8">Total</td>`+TOT.vd.map((v,i)=>`<td>${CURTO(v)}<small style="display:block;font:500 11px Inter;color:#6B7280">${INT(TOT.pd[i])} pç</small></td>`).join('')+`<td>${CURTO(TOT.vt)}</td><td><span class="chip" style="background:#FBE1DC;color:#C83812">${PCT(TOT.pf)}</span></td></tr></tbody>`;
+document.getElementById('tb').innerHTML=h;
+</script></body></html>

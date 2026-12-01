@@ -1,0 +1,66 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicador 2 · Torre de controle</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--laranja:#FE5000;--azul:#001A72;--verde:#1F8A52;--verm:#C83812;--ink:#1D1F2A;--soft:#6B7280}
+body{font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+h1,h2,h3,.pp{font-family:Poppins,Inter,sans-serif}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:#070C24;color:#E8ECFA;min-height:100vh;background-image:radial-gradient(circle at 85% -10%,#FE500033,transparent 40%),radial-gradient(circle at 0% 100%,#1B3FB855,transparent 45%)}
+body:before{content:'';position:fixed;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:44px 44px;pointer-events:none}
+.w{padding:22px 30px;position:relative}
+.hd{display:flex;justify-content:space-between;align-items:end;margin-bottom:16px}.hd h1{font-size:22px}.hd small{color:#8FA0D8;letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+.live{display:flex;gap:8px;align-items:center;color:#9CF3C0;font-size:12px;font-weight:600}.live i{width:9px;height:9px;border-radius:50%;background:#3DDC84;box-shadow:0 0 0 0 #3DDC8488;animation:pulso 1.6s infinite}
+@keyframes pulso{70%{box-shadow:0 0 0 12px #3DDC8400}100%{box-shadow:0 0 0 0 #3DDC8400}}
+.g{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+.m{background:linear-gradient(160deg,#111A45,#0C1334);border:1px solid #243068;border-radius:18px;padding:14px;display:flex;gap:12px;align-items:center;position:relative;overflow:hidden}
+.m:after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,#ffffff10,transparent);animation:varre 5s infinite}
+@keyframes varre{to{left:140%}}
+.m svg{width:64px;height:64px;flex:none;transform:rotate(-90deg)}.m circle{fill:none;stroke-width:8}.m .bg{stroke:#1D2757}.m .fg{stroke-linecap:round;stroke-dasharray:176;stroke-dashoffset:176;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)}
+.m span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8FA0D8;font-weight:700}.m b{display:block;font:700 21px Poppins}.m i{font-style:normal;font-size:11px;color:#8FA0D8}
+.row{display:grid;grid-template-columns:170px 1fr 400px;gap:14px;align-items:center;background:#0E1639;border:1px solid #1E2B66;border-radius:14px;padding:10px 14px;margin-bottom:8px;opacity:0;transform:translateX(-24px);animation:ent .6s forwards}
+@keyframes ent{to{opacity:1;transform:none}}
+.row .nm{display:flex;align-items:center;gap:10px;font:700 13px Poppins}.row .nm em{font-style:normal;font-size:20px}.row .nm small{display:block;font:500 11px Inter;color:#8FA0D8}
+.bar{display:flex;height:34px;border-radius:9px;overflow:hidden;background:#17204F;gap:2px}
+.bar i{display:block;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1);position:relative}
+.bar i:hover{filter:brightness(1.3)}
+.dias{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;text-align:center;font-size:10.5px}
+.dias b{display:block;font:700 11px Poppins}.dias span{color:#8FA0D8}.dias div{padding:3px 0;border-radius:6px;background:#141E4C}.dias .at{background:#3A1A24;color:#FF9A87}
+.crit{display:inline-block;width:8px;height:8px;border-radius:50%;background:#FF5A4D;margin-left:6px;animation:pulso 1.2s infinite;box-shadow:0 0 0 0 #FF5A4D88}
+.cab{display:grid;grid-template-columns:170px 1fr 400px;gap:14px;padding:0 14px 6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8FA0D8;font-weight:700}
+.cab .dd{display:grid;grid-template-columns:repeat(8,1fr);text-align:center}
+</style></head><body><div class="w"><div class="hd"><div><small>Torre de controle · CD Cajamar</small><h1>Transitórios por setor</h1></div><div class="live"><i></i>ao vivo · atualizado agora</div></div>
+<div class="g" id="g"></div><div class="cab"><span>Setor</span><span>Distribuição do valor por idade (D0 → D+7)</span><div class="dd"><span>D0</span><span>D+1</span><span>D+2</span><span>D+3</span><span>D+4</span><span>D+5</span><span>D+6</span><span>D+7</span></div></div><div id="rows"></div></div>
+<script>
+const DIAS=['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+const SETORES=[
+ {k:'C.E',n:'Controle de Estoque',cor:'#001A72',ic:'📋',p:[12,18,6,4,2,9,11,140],v:[4200,9800,3100,2200,1400,18000,22000,310000]},
+ {k:'INB',n:'Inbound',cor:'#2E6F9E',ic:'📥',p:[151,251,1,26,1,84,31,2834],v:[10935,228071,3004,1704,1134,91645,10500,745486]},
+ {k:'OUT',n:'Outbound',cor:'#B3261E',ic:'📤',p:[40,22,0,3,9,5,0,310],v:[8000,6000,0,2500,9000,3000,0,60000]},
+ {k:'TRP',n:'Transporte',cor:'#1F8A52',ic:'🚚',p:[6,4,2,0,0,0,12,320],v:[5000,3000,1000,0,0,0,8000,210000]},
+ {k:'REV',n:'Reversa',cor:'#B8860B',ic:'🔄',p:[120,310,0,0,0,40,90,980],v:[9000,84000,0,0,0,55000,8000,900000]},
+ {k:'TSF',n:'Transferência',cor:'#6B4EA6',ic:'🔁',p:[15,30,12,8,5,20,35,610],v:[12000,25000,9000,6000,4000,16000,28000,430000]},
+ {k:'TRN',n:'Transitório',cor:'#0F6E8C',ic:'📦',p:[0,1,0,0,0,0,0,12],v:[0,2000,0,0,0,0,0,18000]}
+];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+SETORES.forEach(s=>{s.vt=sum(s.v);s.pt=sum(s.p);s.fora=sum(s.v.slice(2));s.pf=s.vt?s.fora/s.vt:0;});
+const TOT={vt:sum(SETORES.map(s=>s.vt)),pt:sum(SETORES.map(s=>s.pt)),fora:sum(SETORES.map(s=>s.fora)),
+  vd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.v[i]))),pd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.p[i])))};
+TOT.pf=TOT.fora/TOT.vt; TOT.risco=TOT.vd[7]*0.55; TOT.idade=34; TOT.dup=TOT.vt*0.074; TOT.end=186;
+const BRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const INT=n=>Math.round(n).toLocaleString('pt-BR');
+const CURTO=n=>{const a=Math.abs(n);return a>=1e6?'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil':'R$ '+Math.round(n)};
+const PCT=n=>Math.round(n*100)+'%';
+function contar(el,fim,fmt,ms=1400){const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(fim*e);if(p<1)requestAnimationFrame(f)})(t0)}
+document.querySelectorAll('[data-count]').forEach(el=>{const f={brl:BRL,int:INT,pct:v=>Math.round(v)+'%',dias:v=>Math.round(v)+' dias'}[el.dataset.fmt||'int'];contar(el,+el.dataset.count,f)});
+
+const G=[['Fora do prazo',TOT.pf,PCT(TOT.pf),BRL(TOT.fora),'#FF5A4D'],['Saldo parado',1,CURTO(TOT.vt),INT(TOT.pt)+' peças','#4DA3FF'],['Risco 30 d +',TOT.risco/TOT.vt,CURTO(TOT.risco),PCT(TOT.risco/TOT.vt)+' do saldo','#FFB347'],['Idade média',TOT.idade/60,TOT.idade+' dias','ponderada pelo valor','#B58CFF'],['Prov. duplicidade',TOT.dup/TOT.vt*4,CURTO(TOT.dup),PCT(TOT.dup/TOT.vt)+' do saldo','#3DDC84']];
+document.getElementById('g').innerHTML=G.map(g=>`<div class="m"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28" style="stroke:${g[4]};filter:drop-shadow(0 0 5px ${g[4]})" data-p="${Math.min(1,g[1])}"/></svg><div><span>${g[0]}</span><b>${g[2]}</b><i>${g[3]}</i></div></div>`).join('');
+const maxT=Math.max(...SETORES.map(s=>s.vt));
+const COR=['#1F8A52','#5CC48A','#F2C94C','#F2A900','#FE7A00','#FE5000','#E03A12','#B3261E'];
+document.getElementById('rows').innerHTML=SETORES.slice().sort((a,b)=>b.fora-a.fora).map((s,r)=>`<div class="row" style="animation-delay:${200+r*110}ms"><div class="nm"><em>${s.ic}</em><div>${s.n}<small>${CURTO(s.vt)} · ${INT(s.pt)} peças${s.pf>.5?'<span class="crit"></span>':''}</small></div></div>
+<div class="bar" style="width:${Math.max(8,s.vt/maxT*100)}%">${s.v.map((v,i)=>`<i data-w="${s.vt?v/s.vt*100:0}" style="background:${COR[i]};transition-delay:${r*90+i*60}ms" title="${DIAS[i]}: ${BRL(v)} · ${INT(s.p[i])} peças"></i>`).join('')}</div>
+<div class="dias">${s.v.map((v,i)=>`<div class="${i>1&&v?'at':''}"><b>${v?CURTO(v).replace('R$ ',''):'–'}</b><span>${s.p[i]?INT(s.p[i])+' pç':''}</span></div>`).join('')}</div></div>`).join('');
+setTimeout(()=>{document.querySelectorAll('.fg').forEach(c=>c.style.strokeDashoffset=176*(1-(+c.dataset.p||0)));document.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%')},250);
+</script></body></html>
