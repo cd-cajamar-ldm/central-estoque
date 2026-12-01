@@ -58,7 +58,10 @@ function d2(n){ return (n<10?'0':'')+n; }
 function dataBR(t){ if(!t) return '—'; var d=new Date(t); return d2(d.getDate())+'/'+d2(d.getMonth()+1)+'/'+d.getFullYear(); }
 function dm(t){ var d=new Date(t); return d2(d.getDate())+'/'+d2(d.getMonth()+1); }
 function dataHoraBR(t){ if(!t) return '—'; var d=new Date(t); return dataBR(t)+' '+d2(d.getHours())+':'+d2(d.getMinutes()); }
-function hoje0(){ var d=new Date(); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
+/* No painel congelado (arquivo enviado ao gestor) "agora" é o momento em que o arquivo foi gerado. */
+function logoSrc(){ return (window.RG_SNAPSHOT && window.RG_SNAPSHOT.logo) || 'brand/Logo_LDM_icon.png'; }
+function agoraD(){ return window.RG_SNAPSHOT ? new Date(window.RG_SNAPSHOT.em) : new Date(); }
+function hoje0(){ var d=agoraD(); return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
 function dias(t){ return t ? Math.max(0, Math.floor((hoje0()-t)/864e5)) : null; }
 function operNome(o){ return String(o||'—').replace(/^MECA_/i,''); }
 function cod(v){
@@ -800,7 +803,7 @@ function anima(){
 function vPainel(){
   var D=S.D, T=D.tot, L=D.loc, tem=!!S.est;
   var hero='<div class="rv-hero rgx-hero"><div class="rv-hero-in">'+
-    '<div class="rv-marca"><img src="brand/Logo_LDM_icon.png" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
+    '<div class="rv-marca"><img src="'+logoSrc()+'" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
     '<div class="rv-hero-row"><div><h2>Implantação de RG</h2><span class="rgx-sub">Logística Reversa'+(tem?' · base de '+dataBR(S.est.em):'')+'</span></div>'+
     '</div></div></div>';
   if(!tem && !S.rgs.length && S.nuvem.estado==='sync'){
@@ -872,7 +875,7 @@ function vPainel(){
       '<div class="panel">'+h3('Itens com mais unidades sem RG')+hbars(top,{cor:'linear-gradient(90deg,#FE5000,#FFB347)'})+'</div>'+
       '<div class="panel">'+h3('Estoque por restrição')+hbars(rs)+'</div>'+
     '</div>'+
-    '<div class="rgx-rel"><button type="button" data-act="relatorio" title="Baixa um arquivo HTML com o resumo do dashboard para enviar">⤓ Relatório para a gestão (HTML)</button></div>'+
+    '<div class="rgx-rel"><button type="button" data-act="relatorio" title="Baixa um arquivo HTML com o resumo do dashboard para enviar">⤓ Relatório para a gestão (HTML)</button> <button type="button" data-act="painel-html" title="Baixa o dashboard completo, com os dados congelados, para o gestor abrir e mexer">⤓ Painel interativo (HTML)</button></div>'+
   '</div>';
 }
 
@@ -1104,7 +1107,7 @@ function registraMistos(){
 }
 /* Lista dos locais mistos de agora com o tempo de cada um: usa o histórico (rg_misto); onde ainda não há, usa a estimativa. */
 function mistoLista(){
-  var D=S.D, abertos=new Map(), agora=Date.now();
+  var D=S.D, abertos=new Map(), agora=agoraD().getTime();
   (S.mistos||[]).forEach(function(x){ if(!x.resolvido_em) abertos.set(x.local,x); });
   return D.locais.filter(function(l){ return l.st==='misto' && !l.fora; }).map(function(l){
     var x=abertos.get(l.local), d, o;
@@ -1340,7 +1343,7 @@ function analiseDia(mp,dia,fim){
   A.hrsBase = S.pCmp==='ant' ? (ant?ant.hrs:null) : S.pCmp==='melhor' ? (melhor?melhor.hrs:null) : (mesmos.length?hrsMedia:null);
   A.base = S.pCmp==='ant' ? A.baseAnt : S.pCmp==='melhor' ? A.baseMelhor : A.baseMedia;
   A.baseRot = S.pCmp==='ant' ? 'dia anterior' : S.pCmp==='melhor' ? 'melhor dia' : 'média de '+DIAS_SEM[dow]+'s';
-  var agora=new Date(), eHoje=dia===hoje0();
+  var agora=agoraD(), eHoje=dia===hoje0();
   /* horas depois do último registro importado não contam como paradas (os dados ainda não chegaram) */
   var ate=23; if(eHoje) ate=Math.min(ate,agora.getHours()); if(fim && fim.dia===dia) ate=Math.min(ate,fim.hora);
   A.ate=ate; A.parcial=ate<17;
@@ -1476,7 +1479,7 @@ function blocoOciosidade(){
       '<label>Comparar com<select data-f="pCmp">'+opcoes([['ant','Dia anterior'],['media','Média do mesmo dia da semana'],['melhor','Melhor dia']],S.pCmp)+'</select></label>'+
     '</div></details></div>';
   /* --- fim dos dados (horas depois do último registro não contam como paradas) --- */
-  var ate=1440, agora=new Date();
+  var ate=1440, agora=agoraD();
   if(dia===hoje0()) ate=Math.min(ate,agora.getHours()*60+agora.getMinutes());
   var E=eventosDia(ser,dia);
   if(ser==='mov' && S.mov.length){ var lm=S.mov[S.mov.length-1].t; if(soDia(lm)===dia){ var dl=new Date(lm); ate=Math.min(ate,dl.getHours()*60+dl.getMinutes()+1); } }
@@ -1596,8 +1599,80 @@ function baixaRelatorioProd(){
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },2000);
   toast('Relatório baixado. É só anexar no e-mail.');
 }
+
+/* ---------- Painel interativo (HTML): o próprio dashboard, com os dados congelados, para enviar ao gestor ---------- */
+function bufB64(buf){ var b=new Uint8Array(buf), t='', n=0x8000; for(var i=0;i<b.length;i+=n) t+=String.fromCharCode.apply(null,b.subarray(i,i+n)); return btoa(t); }
+function comprime(texto){
+  if(typeof CompressionStream==='undefined') return Promise.resolve(null);
+  var cs=new CompressionStream('gzip'), w=cs.writable.getWriter(); w.write(new TextEncoder().encode(texto)); w.close();
+  return new Response(cs.readable).arrayBuffer();
+}
+function dadosDoPainel(){
+  var DIAS=60, corte=hoje0()-(DIAS-1)*864e5;
+  var mov=S.mov.filter(function(m){ return m.t>=corte; });
+  var usados=new Set();
+  S.est && S.est.rows.forEach(function(r){ usados.add(r.i); });
+  S.rgs.forEach(function(r){ usados.add(r.item); });
+  mov.forEach(function(m){ usados.add(m.item); });
+  var mult=S.mult ? { rows:S.mult.rows.filter(function(r){ return usados.has(r[0]) || usados.has(r[1]); }), arquivo:S.mult.arquivo, em:S.mult.em, semFlag:S.mult.semFlag } : null;
+  if(mult) mult.rows.forEach(function(r){ usados.add(r[0]); usados.add(r[1]); });
+  var preco=S.preco ? { rows:S.preco.rows.filter(function(r){ return usados.has(r[0]); }), itens:S.preco.itens, arquivo:S.preco.arquivo, em:S.preco.em } : null;
+  var est=S.est ? (function(){ var o={}; Object.keys(S.est).forEach(function(k){ if(k!=='locais') o[k]=S.est[k]; }); o.locais=[]; return o; })() : null;
+  var col=(S.colMov||[]).filter(function(c){ return Date.parse(c.criado_em)>=corte; });
+  return { v:RG_VERSAO.n, em:Date.now(), dias:DIAS, rgs:S.rgs, est:est, mult:mult, preco:preco, hist:S.hist, mov:mov, mistos:S.mistos||[], colMov:col };
+}
+function lerUrl(u){ return fetch(u).then(function(r){ if(!r.ok) throw new Error('Não consegui ler '+u); return r.text(); }); }
+function urlDataUri(u){
+  return fetch(u).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){
+    return b ? new Promise(function(res){ var fr=new FileReader(); fr.onload=function(){ res(fr.result); }; fr.readAsDataURL(b); }) : null;
+  }).catch(function(){ return null; });
+}
+function embuteImagensCss(css,base){
+  var achados=Array.from(new Set((css.match(/url\((?!["']?data:)[^)]+\)/g)||[]))), seq=Promise.resolve();
+  achados.forEach(function(u){
+    seq=seq.then(function(){
+      var rel=u.slice(4,-1).replace(/["']/g,'').trim();
+      return urlDataUri(new URL(rel,base).href).then(function(d){ css=css.split(u).join(d?'url('+d+')':'url(data:,)'); });
+    });
+  });
+  return seq.then(function(){ return css; });
+}
+function painelHtml(){
+  var q='?v='+RG_VERSAO.n, raiz=new URL('./',location.href).href;
+  var dados=dadosDoPainel(), json;
+  return urlDataUri(raiz+'brand/Logo_LDM_icon.png').then(function(logo){ dados.logo=logo; json=JSON.stringify(dados); return comprime(json); }).then(function(gz){ return Promise.all([ lerUrl(raiz+'index.html'+q), lerUrl(raiz+'css/theme.css'+q), lerUrl(raiz+'css/rg.css'+q), lerUrl(raiz+'js/versao.js'+q), lerUrl(raiz+'js/comum.js'+q), lerUrl(raiz+'js/app.js'+q), Promise.resolve(gz) ]); }).then(function(r){
+    var idx=r[0], doc=new DOMParser().parseFromString(idx,'text/html'), body=doc.body;
+    Array.prototype.forEach.call(body.querySelectorAll('script,noscript,#telaAcesso'),function(e){ e.remove(); });
+    var imgs=Array.prototype.slice.call(body.querySelectorAll('img[src]')), seq=Promise.resolve();
+    imgs.forEach(function(im){ seq=seq.then(function(){ return urlDataUri(new URL(im.getAttribute('src'),raiz).href).then(function(d){ if(d) im.setAttribute('src',d); }); }); });
+    return seq.then(function(){ return Promise.all([ embuteImagensCss(r[1],raiz+'css/'), embuteImagensCss(r[2],raiz+'css/') ]); }).then(function(css){
+      var extra='html.somente-leitura .nav-item[data-tab="importacao"], .nav-item[href="coletor/"], .brand-back, .sidebar-sair, .rgx-rel, [data-act^="exporta"], [data-act$="xlsx"], .nav-section-label:not(:first-child), .zoom-ctrl{ display:none !important; }';
+      var b64=r[6] ? bufB64(r[6]) : null;
+      var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/<\//g,'<\\/')+'</script>';
+      var codigo=(r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
+      var loader="(async function(){var el=document.getElementById('snap'),txt;"+
+        "if(el.dataset.gz==='1'){var bin=atob(el.textContent.trim()),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);txt=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}else{txt=el.textContent;}"+
+        "window.RG_SNAPSHOT=JSON.parse(txt);window.LDM_SOMENTE_LEITURA=true;"+
+        "var s=document.createElement('script');s.textContent=document.getElementById('codigo').textContent;document.body.appendChild(s);window.rgIniciar();"+
+        "})().catch(function(e){document.getElementById('viewRoot').innerHTML='<p style=\"padding:30px;font:14px sans-serif\">Não foi possível abrir o painel ('+e.message+'). Use um navegador atualizado (Chrome, Edge ou Safari).</p>';});";
+      return '<!doctype html><html lang="pt-BR" class="somente-leitura"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RG Reversa · Painel '+dataBR(dados.em)+'</title>'+
+        '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800&display=swap">'+
+        '<style>'+css[0]+'\n'+css[1]+'\n'+extra+'</style></head><body>'+body.innerHTML+snap+'<script type="text/plain" id="codigo">'+codigo+'</script><script>'+loader+'</script></body></html>';
+    });
+  });
+}
+function baixaPainel(){
+  if(!S.est && !S.mov.length) return toast('Importe os relatórios antes de gerar o painel.', true);
+  S.ocupado='Montando o painel interativo… leva alguns segundos.'; render();
+  painelHtml().then(function(html){
+    var blob=new Blob([html],{type:'text/html;charset=utf-8'}), a=document.createElement('a'), d=new Date();
+    a.href=URL.createObjectURL(blob); a.download='RG_Reversa_Painel_'+d.getFullYear()+d2(d.getMonth()+1)+d2(d.getDate())+'.html';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },3000);
+    S.ocupado=''; render(); toast('Painel baixado ('+(blob.size/1048576).toFixed(1).replace('.',',')+' MB). É só anexar no e-mail.');
+  }).catch(function(e){ S.ocupado=''; render(); toast('Não consegui montar o painel: '+((e&&e.message)||e), true); });
+}
 function heroProd(barra,R){
-  return '<div class="rv-hero rgx-hero-p"><div class="rv-hero-in"><div class="rv-marca"><img src="brand/Logo_LDM_icon.png" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
+  return '<div class="rv-hero rgx-hero-p"><div class="rv-hero-in"><div class="rv-marca"><img src="'+logoSrc()+'" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
     '<div class="rv-hero-row"><div><h2>Produtividade da equipe</h2><span class="rgx-sub">Dados até '+dataHoraBR(R.ultima)+'</span></div></div>'+barra+'</div></div>';
 }
 function vProd(){
@@ -1657,7 +1732,7 @@ function vProd(){
     '<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('Fila da triagem',null,'RGs criados que ainda estão em '+(R.triDesc||'triagem')+' · idade desde a criação do RG')+fila+'</div><div class="panel">'+h3('Do RG criado até armazenado',null,'Tempo entre criar o RG e armazená-lo · '+int(R.lead.length)+' RGs')+lead+'</div></div>'+
     '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Retrabalho',null,R.rtOrig.length?'Mais saem de: '+R.rtOrig.slice(0,4).map(function(x){ return x[0]+' ('+int(x[1])+')'; }).join(' · '):'')+retr+'</div><div class="panel">'+h3('Locais mais movimentados')+dest+'</div></div>'+
     '<div class="panel" style="margin-top:14px">'+h3('Conferência com o coletor',null,'Só conta bipagem anterior ao último movimento importado ('+dataHoraBR(R.ultima)+'). Importe a QRY0110 de novo para conferir as mais novas.')+conf+'</div>'+
-    '<div class="rgx-rel"><button type="button" data-act="relatorio-prod" title="Baixa um arquivo HTML com os indicadores de produtividade para enviar">⤓ Relatório da produtividade (HTML)</button></div></div>';
+    '<div class="rgx-rel"><button type="button" data-act="relatorio-prod" title="Baixa um arquivo HTML com os indicadores de produtividade para enviar">⤓ Relatório da produtividade (HTML)</button> <button type="button" data-act="painel-html" title="Baixa o dashboard completo, com os dados congelados, para o gestor abrir e mexer">⤓ Painel interativo (HTML)</button></div></div>';
 }
 
 /* ---------- painel lateral do local ---------- */
@@ -1896,6 +1971,7 @@ function acao(el, ev){
   if(a==='fecha-ficha') return fechaFicha();
   if(a==='relatorio') return baixaRelatorio();
   if(a==='relatorio-prod') return baixaRelatorioProd();
+  if(a==='painel-html') return baixaPainel();
   if(a==='mis-fx'){ var mi=+el.dataset.i; S.fMisFx=S.fMisFx===mi?-1:mi; S.anima=false; return render(); }
   if(a==='mis-xlsx'){
     var ml=misFiltrados(resumoMisto()); if(!ml.length) return toast('Nada para exportar.', true);
@@ -2001,7 +2077,7 @@ function inicia(){
   var v=$('sidebarVersao');
   if(v) v.textContent=RG.versaoTxt();
   var rp=$('appRodape'); if(rp) rp.textContent=versaoTxt();
-  RG.vigiaVersao('js/versao.js');
+  if(!window.RG_SNAPSHOT) RG.vigiaVersao('js/versao.js');
   var h=''; try { h=decodeURIComponent(location.hash.slice(1)); } catch(e){}
   if(TABS[h]) S.tab=h;
   deriva(); render();
@@ -2014,6 +2090,12 @@ window.rgAplicaNivel=function(){ if(S.tab==='importacao') vaiPara('painel'); els
 var iniciado=false;
 window.rgIniciar=function(){
   if(iniciado) return; iniciado=true;
+  if(window.RG_SNAPSHOT){
+    var sn=window.RG_SNAPSHOT;
+    S.rgs=sn.rgs||[]; S.est=sn.est||null; S.mult=sn.mult||null; S.preco=sn.preco||null; S.hist=sn.hist||[]; S.mov=sn.mov||[]; S.mistos=sn.mistos||[]; S.colMov=sn.colMov||[]; S.stamps={}; S.nuvem={ estado:'ok', msg:'' };
+    var lb='Painel de '+dataHoraBR(sn.em)+' · dados congelados', sv=$('sidebarVersao'), rp=$('appRodape'); if(sv) sv.textContent=lb; if(rp) rp.textContent=lb;
+    deriva(); S.anima=true; render(); return;
+  }
   try { window.rgSupa.auth.getSession().then(function(r){ var u=r.data && r.data.session && r.data.session.user; S.user=u&&u.email ? u.email.split('@')[0] : ''; }); } catch(e){}
   /* pede ao navegador para não apagar os dados do site por falta de espaço */
   try { if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch(e){}
