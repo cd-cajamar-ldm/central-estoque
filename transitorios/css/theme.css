@@ -1860,3 +1860,8 @@ table.bt-table tfoot td{
 @keyframes anDesce6{ 0%,78%{ opacity:1; transform:translateX(0); } 82%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
 .rp-setor-fundo .an-carrega6{ animation:anCarrega6 10s linear infinite; }
 @keyframes anCarrega6{ 0%,42%{ opacity:0; transform:translateX(-24px); } 46%,100%{ opacity:1; transform:none; } }
+
+/* Reportar por e-mail: discreto, no fim da tela */
+.trans-rel-rodape{ display:flex; justify-content:flex-end; gap:6px; padding:10px 2px 0; }
+.trans-rel-rodape .btn-link{ font-size:10.5px; font-weight:500; color:var(--ink-soft); opacity:.5; text-decoration:none; padding:4px 8px; border:0; background:none; cursor:pointer; }
+.trans-rel-rodape .btn-link:hover{ opacity:1; }
