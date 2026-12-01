@@ -13,13 +13,14 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v16';
+const IR_APP_VERSION = 'v21';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
   transEmail:null, transEmailAberto:false, transHistorico:null, _transSnapDia:null,
   div410Cache:null, _itemInfo:null, _itemInfoLoading:false,
   est390Ficha:null, est390File:null, est390Processing:false, est390Progress:{stage:'', pct:0},
+  q14:null, _q14Ids:null, q14File:null, q14Processing:false,
   est160File:null, est160Processing:false, est160Progress:{stage:'', pct:0},
   net410File:null, net410Processing:false, net410Progress:{stage:'', pct:0},
   net410Anos:[], net410AnoSel:null, net410Data:null,
@@ -247,77 +248,121 @@ function irCloseSidebarMobile(){
 // IGN não é setor: é o endereço que não conta como transitório (expedição em uso,
 // picking, área operacional normal). Fica visível num painel próprio pra ninguém
 // achar que o número sumiu, mas fora do total.
-const IR_TRANS_SETORES = ['TSF','C.E','INB','OUT','TRP','REV','IGN'];
+const IR_TRANS_SETORES = ['TSF','C.E','INB','OUT','TRP','REV','TRN','IGN'];
 const IR_TRANS_SETOR_NOME = {
   'C.E':'Controle de Estoque', INB:'Inbound', OUT:'Outbound',
-  TRP:'Transporte', REV:'Reversa', TSF:'Transferência', IGN:'Desconsiderado'
+  TRP:'Transporte', REV:'Reversa', TSF:'Transferência', TRN:'Transitório', IGN:'Desconsiderado'
 };
 // Só pro boletim (barra de cor ao lado do nome do setor) — a tela usa o azul/
 // laranja de marca pra tudo, mas o boletim precisa diferenciar setor por cor
 // pra quem olha rápido na imagem achar o bloco certo.
-// Arte de fundo de cada setor: cena em traço (viewBox 520x140) montada por peças —
-// caixa, palete, caminhão, doca, empilhadeira, estante — e ANIMADA por CSS (classes
-// an-*): caminhão chegando/saindo, rodas girando, caixas correndo pela seta, laser de
-// leitura, setas de retorno girando. Traço branco leve sobre a foto do corredor.
+// Arte de fundo de cada setor: cena colorida (viewBox 520x140), estilo ilustração
+// "flat" com luz e sombra — caixas de papelão em 3D, palete de madeira, carreta
+// branca com faixa laranja, doca, empilhadeira, estante azul — e ANIMADA por CSS
+// (classes an-*): caminhão chegando/saindo, rodas girando, caixas correndo pela
+// seta, laser de leitura, setas de retorno girando.
+const IR_ARTE_DEFS = `<defs>
+  <radialGradient id="gaLuz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gaPiso" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3148"/><stop offset="1" stop-color="#141827"/></linearGradient>
+  <linearGradient id="gaAco" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E9EDF5"/><stop offset="1" stop-color="#C3CBDB"/></linearGradient>
+  <linearGradient id="gaParede" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B6C0D6"/><stop offset="1" stop-color="#8793AE"/></linearGradient>
+</defs>`;
 const IR_ARTE = {
-  caixa:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/><path d="M${x} ${y+h*.32}h${w}M${x+w/2} ${y}v${h*.32}"/>`,
-  palete:(x,y,w)=>`<path d="M${x} ${y}h${w}v6h-${w}zM${x+5} ${y+6}v7M${x+w/2} ${y+6}v7M${x+w-5} ${y+6}v7"/>`,
-  seta:(x1,x2,y)=>{ const d = x2>x1?-1:1; return `<path d="M${x1} ${y}H${x2}M${x2+d*12} ${y-8}L${x2} ${y}L${x2+d*12} ${y+8}"/>`; },
-  roda:(x,y,r)=>`<g class="an-roda"><circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x-r} ${y}H${x+r}M${x} ${y-r}V${y+r}"/></g>`,
-  cabine:(x,y)=>`<path d="M${x} ${y}h32l24 26v18h-56z"/><path d="M${x+8} ${y+8}h18l12 16h-30z"/>`,
-  predios:()=>`<g opacity=".5"><path d="M136 122V84h22v38M180 122V96h18v26M468 122V68h30v54M500 122V92h20v26"/><path d="M142 92h10M142 102h10M474 78h18M474 90h18M474 102h18"/></g>`,
-  empilhadeira:(x,y,comCaixa)=>`<rect x="${x}" y="${y}" width="34" height="22" rx="2"/><path d="M${x+6} ${y}V${y-12}h20V${y}"/><path d="M${x+40} ${y-30}V${y+22}M${x+40} ${y+20}h26"/>`
-    +(comCaixa?`<rect x="${x+42}" y="${y}" width="22" height="20" rx="2"/>`:'')
-    +`<circle cx="${x+9}" cy="${y+26}" r="6"/><circle cx="${x+27}" cy="${y+26}" r="6"/>`,
-  poste:(x)=>`<path d="M${x} 62V122M${x-12} 72H${x+12}M${x-9} 82H${x+9}"/>`,
-  fumaca:(x,y)=>`<circle class="an-fumo" cx="${x}" cy="${y}" r="4"/><circle class="an-fumo" style="animation-delay:-.8s" cx="${x+5}" cy="${y}" r="3"/>`
+  piso:()=>`<ellipse cx="400" cy="46" rx="120" ry="70" fill="url(#gaLuz)"/><rect x="0" y="122" width="520" height="20" fill="url(#gaPiso)"/><path d="M0 123H520" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>`,
+  // caixa de papelão em 3D (frente, topo e lateral) com fita
+  caixa:(x,y,w,h)=>{ const d = Math.max(4, Math.round(h*.28));
+    return `<path d="M${x} ${y}l${d} ${-d}h${w}l${-d} ${d}z" fill="#EFC784"/><path d="M${x+w} ${y}l${d} ${-d}v${h}l${-d} ${d}z" fill="#B27D38"/>`
+      +`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#D9A25B"/><rect x="${x+w/2-3}" y="${y}" width="6" height="${h*.55}" fill="#F6E3B4"/><path d="M${x+w/2-3} ${y}l${d} ${-d}h6l${-d} ${d}z" fill="#F6E3B4"/>`
+      +`<rect x="${x+w*.1}" y="${y+h*.66}" width="${w*.28}" height="${h*.16}" fill="#fff" opacity=".7"/>`; },
+  palete:(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="5" fill="#B77A3C"/><rect x="${x}" y="${y+5}" width="9" height="7" fill="#7C4D22"/><rect x="${x+w/2-4}" y="${y+5}" width="9" height="7" fill="#7C4D22"/><rect x="${x+w-9}" y="${y+5}" width="9" height="7" fill="#7C4D22"/>`,
+  seta:(x1,x2,y,cor)=>{ const d = x2>x1?-1:1; return `<path d="M${x1} ${y}H${x2}M${x2+d*12} ${y-8}L${x2} ${y}L${x2+d*12} ${y+8}" stroke="${cor||'#fff'}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; },
+  roda:(x,y,r)=>`<g class="an-roda"><circle cx="${x}" cy="${y}" r="${r}" fill="#171A26"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="#C9D0E0"/><path d="M${x-r*.5} ${y}H${x+r*.5}M${x} ${y-r*.5}V${y+r*.5}" stroke="#6B7390" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r*.15}" fill="#6B7390"/></g>`,
+  // carreta: baú branco com faixa laranja, cabine azul com vidro e farol
+  carreta:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#gaAco)"/><rect x="${x}" y="${y}" width="${w}" height="7" rx="3" fill="#001A72"/><rect x="${x}" y="${y+h*.58}" width="${w}" height="9" fill="#FE5000"/><rect x="${x+w*.1}" y="${y+h*.22}" width="${w*.3}" height="9" rx="2" fill="#001A72" opacity=".85"/>`
+    +`<path d="M${x+w} ${y+h*.2}h34l24 ${h*.42}v${h*.38}h-58z" fill="#1B3FB8"/><path d="M${x+w+8} ${y+h*.2+8}h20l14 ${h*.28}h-34z" fill="#BFE3FF"/><rect x="${x+w+54}" y="${y+h*.72}" width="6" height="7" fill="#FFD24A"/>`,
+  // arco com ponta de seta orientada pela tangente (ângulos em graus, 0° = direita, sentido horário)
+  arco:(cx,cy,r,a0,a1,cor)=>{ const R=a=>a*Math.PI/180, P=a=>[cx+r*Math.cos(R(a)), cy+r*Math.sin(R(a))];
+    const [x0,y0]=P(a0), [x1,y1]=P(a1), tx=-Math.sin(R(a1)), ty=Math.cos(R(a1)), nx=Math.cos(R(a1)), ny=Math.sin(R(a1));
+    const f=n=>n.toFixed(1);
+    return `<path d="M${f(x0)} ${f(y0)}A${r} ${r} 0 ${(a1-a0)>180?1:0} 1 ${f(x1)} ${f(y1)}" stroke="${cor}" stroke-width="6" fill="none" stroke-linecap="round"/>`
+      +`<path d="M${f(x1+tx*16)} ${f(y1+ty*16)}L${f(x1+nx*10)} ${f(y1+ny*10)}L${f(x1-nx*10)} ${f(y1-ny*10)}z" fill="${cor}"/>`; },
+  // carreta de doca em corte: o baú aparece por dentro, com as caixas DENTRO dele;
+  // modo 'in' (Inbound) tira as caixas, 'out' (Outbound) coloca
+  carretaAberta:(x,y,w,h,modo)=>{
+    const A = IR_ARTE, topo = y+7, piso = y+h-4;
+    const pos = [[x+8,piso-22],[x+39,piso-22],[x+70,piso-22],[x+101,piso-22],[x+23,piso-46],[x+54,piso-46],[x+85,piso-46]];
+    const cx = pos.map((q,i)=>`<g class="${modo==='in'?'an-desce':'an-carrega'}${i}">${A.caixa(q[0],q[1],28,22)}</g>`).join('');
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#1C2138"/><rect x="${x+4}" y="${topo}" width="${w-8}" height="${h-11}" fill="#2A3150"/>`
+      +cx
+      +`<rect x="${x}" y="${y}" width="${w}" height="7" rx="3" fill="url(#gaAco)"/><rect x="${x}" y="${y+3}" width="${w}" height="3" fill="#FE5000"/>`
+      +`<rect x="${x}" y="${piso}" width="${w}" height="6" rx="2" fill="#C3CBDB"/><rect x="${x}" y="${y}" width="5" height="${h}" fill="#C3CBDB"/><rect x="${x+w-6}" y="${y}" width="6" height="${h}" fill="#C3CBDB"/>`
+      +`<path d="M${x+w} ${y+h*.2}h34l24 ${h*.42}v${h*.38}h-58z" fill="#1B3FB8"/><path d="M${x+w+8} ${y+h*.2+8}h20l14 ${h*.28}h-34z" fill="#BFE3FF"/><rect x="${x+w+54}" y="${y+h*.72}" width="6" height="7" fill="#FFD24A"/>`; },
+  predios:()=>`<g opacity=".42" fill="#fff"><rect x="136" y="82" width="22" height="40"/><rect x="180" y="96" width="18" height="26"/><rect x="466" y="66" width="32" height="56"/><rect x="500" y="90" width="20" height="32"/></g><g fill="#FFD24A" opacity=".8"><rect x="472" y="76" width="7" height="6"/><rect x="484" y="76" width="7" height="6"/><rect x="472" y="90" width="7" height="6"/><rect x="484" y="90" width="7" height="6"/></g>`,
+  empilhadeira:(x,y,comCaixa)=>`<rect x="${x}" y="${y}" width="36" height="22" rx="3" fill="#F2B01E"/><rect x="${x+4}" y="${y-14}" width="22" height="14" rx="2" fill="#E59C0C"/><path d="M${x+7} ${y-12}h16v10H${x+7}z" fill="#BFE3FF"/><path d="M${x+6} ${y-14}V${y-24}h20V${y-14}" stroke="#3B4256" stroke-width="2" fill="none"/>`
+    +`<rect x="${x+38}" y="${y-30}" width="4" height="${52}" fill="#2B3148"/><rect x="${x+38}" y="${y+18}" width="28" height="4" fill="#2B3148"/>`
+    +(comCaixa?IR_ARTE.caixa(x+42,y-4,22,20):'')
+    +`<circle cx="${x+9}" cy="${y+26}" r="7" fill="#171A26"/><circle cx="${x+9}" cy="${y+26}" r="3" fill="#C9D0E0"/><circle cx="${x+28}" cy="${y+26}" r="7" fill="#171A26"/><circle cx="${x+28}" cy="${y+26}" r="3" fill="#C9D0E0"/>`,
+  poste:(x)=>`<path d="M${x} 56V122M${x-12} 66H${x+12}M${x-9} 76H${x+9}" stroke="#E7ECF7" stroke-width="3" stroke-linecap="round" fill="none"/>`,
+  fumaca:(x,y)=>`<circle class="an-fumo" cx="${x}" cy="${y}" r="5" fill="#fff" opacity=".7"/><circle class="an-fumo" style="animation-delay:-.8s" cx="${x+6}" cy="${y}" r="4" fill="#fff" opacity=".7"/>`,
+  nuvem:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".6"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="-14" cy="-6" rx="14" ry="9"/><ellipse cx="10" cy="-9" rx="16" ry="11"/></g>`,
+  galpao:(x,cor,tel)=>`<path d="M${x} 122V62l58-34 58 34v60z" fill="${cor}"/><path d="M${x-4} 64l62-37 62 37" stroke="${tel}" stroke-width="7" fill="none" stroke-linejoin="round"/><rect x="${x+34}" y="84" width="48" height="38" fill="#E3E8F3"/><path d="M${x+34} 96H${x+82}M${x+34} 108H${x+82}" stroke="#B9C2D6" stroke-width="2"/><rect x="${x+46}" y="48" width="24" height="12" fill="#fff" opacity=".85"/>`
 };
 function irArteDoca(dir){
   const A = IR_ARTE, entra = dir==='in';
-  const truck = `<rect x="292" y="60" width="130" height="62"/>`+A.cabine(422,78).replace('h32l24','h32l24')
-    +A.caixa(300,96,30,26)+A.caixa(334,96,30,26)+A.caixa(366,96,30,26)+A.caixa(316,70,32,26)
-    +A.roda(330,126,10)+A.roda(372,126,10)+A.roda(462,126,10);
+  const truck = A.carretaAberta(292,58,134,64, entra?'in':'out')
+    +A.roda(332,126,10)+A.roda(376,126,10)+A.roda(470,126,10);
   const esteira = [0,-1.6,-3.2].map(d=>`<g class="${entra?'an-esq':'an-dir'}" style="animation-delay:${d}s">${A.caixa(entra?300:150,14,16,13)}</g>`).join('');
-  return `<path d="M0 122H520"/>`+A.predios()
-    +`<rect x="14" y="36" width="116" height="86"/><rect x="40" y="60" width="64" height="62"/><path d="M40 76H104M40 92H104M40 108H104"/>`
+  return A.piso()+A.predios()
+    // doca: prédio de concreto, porta de rolo, luz de sinalização e faixa de segurança
+    +`<rect x="10" y="32" width="124" height="90" fill="url(#gaParede)"/><rect x="10" y="32" width="124" height="8" fill="#5B6785"/>`
+    +`<rect x="38" y="58" width="68" height="64" fill="#DDE3EF"/><path d="M38 72H106M38 86H106M38 100H106" stroke="#AEB8CF" stroke-width="2"/>`
+    +`<rect x="38" y="114" width="68" height="8" fill="#F2B01E"/><path d="M42 114l8 8M56 114l8 8M70 114l8 8M84 114l8 8M98 114l6 8" stroke="#1B1F2E" stroke-width="3"/>`
+    +`<circle cx="72" cy="48" r="6" fill="${entra?'#3DDC84':'#FF5A4D'}"/>`
     +A.palete(146,110,64)+A.caixa(152,84,26,26)+A.caixa(180,84,26,26)+A.caixa(166,58,28,26)
     +`<g class="an-garfo">${A.empilhadeira(236,92,true)}</g>`
     +`<g class="${entra?'an-chega':'an-parte'}">${truck}</g>`
-    +(entra ? A.seta(280,150,28) : A.seta(150,280,28))+esteira;
+    +(entra ? A.seta(280,150,28,'#9CF3C0') : A.seta(150,280,28,'#FFC09A'))+esteira;
 }
 const IR_TRANS_SETOR_ARTE = {
   INB: irArteDoca('in'),
   OUT: irArteDoca('out'),
-  TRP: `<g opacity=".55">${[-100,60,220,380,540,700].map(x=>`<g class="an-poste">${IR_ARTE.poste(x)}</g>`).join('')}</g>`
-    +`<path d="M0 122H520"/><path class="an-dash" d="M0 134H520"/>`
-    +`<g class="an-bob"><rect x="120" y="34" width="210" height="88" rx="3"/><path d="M120 60H330M120 86H330"/>`
-    +IR_ARTE.cabine(330,56).replace('h32l24 26v18h-56z','h56l38 40v26h-94z').replace('M338 64h18l12 16h-30z','M342 66h34l20 26h-54z')
-    +IR_ARTE.roda(170,124,13)+IR_ARTE.roda(226,124,13)+IR_ARTE.roda(386,124,13)+IR_ARTE.fumaca(112,50)+`</g>`
-    +`<path d="M60 96a14 14 0 1 1 .1 0zM60 96v14"/><circle cx="60" cy="82" r="4"/><path d="M470 28v70M470 28h28l-8 10 8 10h-28"/>`,
-  REV: `<path d="M0 122H520"/>`+IR_ARTE.predios()+IR_ARTE.palete(210,104,92)
+  TRP: `<ellipse cx="400" cy="46" rx="120" ry="70" fill="url(#gaLuz)"/>`
+    +`<circle cx="470" cy="30" r="16" fill="#FFE27A"/><circle cx="470" cy="30" r="26" fill="#FFE27A" opacity=".25"/>`
+    +`<g class="an-nuvem">${IR_ARTE.nuvem(150,34,1)}${IR_ARTE.nuvem(330,22,.8)}${IR_ARTE.nuvem(560,40,1.1)}</g>`
+    +`<path d="M0 122V96q40-26 90-8t110-6q60-8 120 8t200-14v46z" fill="#fff" opacity=".18"/>`
+    +`<g opacity=".7">${[-100,60,220,380,540,700].map(x=>`<g class="an-poste">${IR_ARTE.poste(x)}</g>`).join('')}</g>`
+    +`<rect x="0" y="122" width="520" height="20" fill="url(#gaPiso)"/><path class="an-dash" d="M0 132H520" stroke="#FFD24A" stroke-width="3" fill="none"/>`
+    +`<g class="an-bob">`+IR_ARTE.carreta(104,36,230,86)+IR_ARTE.roda(160,124,14)+IR_ARTE.roda(222,124,14)+IR_ARTE.roda(390,124,14)+IR_ARTE.fumaca(96,52)+`</g>`
+    +`<path d="M60 98a14 14 0 1 1 .1 0z" fill="#FE5000"/><circle cx="60" cy="84" r="5" fill="#fff"/><path d="M60 98v14" stroke="#fff" stroke-width="3"/>`
+    +`<path d="M476 40v60" stroke="#fff" stroke-width="3"/><path d="M476 40h30l-9 10 9 10h-30z" fill="#3DDC84"/>`,
+  REV: IR_ARTE.piso()+IR_ARTE.predios()+IR_ARTE.palete(210,104,92)
     +IR_ARTE.caixa(222,78,34,26)+IR_ARTE.caixa(262,78,34,26)+IR_ARTE.caixa(240,52,36,26)
-    +`<g class="an-gira"><path d="M196 70A64 64 0 0 1 318 38"/><path d="M308 18l12 22-24 6"/><path d="M322 88A64 64 0 0 1 200 112"/><path d="M210 128l-12-22 24-6"/></g>`
-    +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56)+IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56)
+    +`<g class="an-gira">${IR_ARTE.arco(259,62,50,190,340,'#3DDC84')}${IR_ARTE.arco(259,62,50,10,160,'#FFB347')}</g>`
+    +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56,'#FFB347')+IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56,'#3DDC84')
     +[0,-1.5].map(d=>`<g class="an-dir" style="animation-delay:${d}s">${IR_ARTE.caixa(448,92,14,12)}</g>`).join(''),
-  'C.E': `<path d="M0 122H520"/>`
-    +`<rect x="250" y="14" width="236" height="108"/><path d="M250 50H486M250 86H486M368 14V122"/>`
-    +IR_ARTE.caixa(258,24,34,26)+IR_ARTE.caixa(300,28,28,22)+IR_ARTE.caixa(376,22,38,28)+IR_ARTE.caixa(422,26,30,24)
-    +IR_ARTE.caixa(262,60,40,26)+IR_ARTE.caixa(312,62,38,24)+IR_ARTE.caixa(380,58,30,28)+IR_ARTE.caixa(432,60,40,26)
-    +IR_ARTE.caixa(266,96,36,26)+IR_ARTE.caixa(386,98,44,24)
-    +`<g class="an-varre"><path d="M252 12V124" stroke="#FFB08A" stroke-width="3"/></g>`
-    +`<rect x="60" y="18" width="84" height="104" rx="7"/><path d="M84 18h36v12H84z"/><path class="an-check" d="M76 56l9 9 17-20"/><path d="M76 84h52M76 100h52"/>`
-    +`<path d="M176 60v44M182 60v44M188 60v44M196 60v44M202 60v44M208 60v44M216 60v44M222 60v44"/>`
-    +`<g class="an-laser"><path d="M170 62H228" stroke="#FFB08A" stroke-width="3"/></g>`,
-  TSF: `<path d="M0 122H520"/>`
-    +`<path d="M14 122V58l56-32 56 32v64z"/><rect x="48" y="84" width="44" height="38"/><path d="M48 98H92M48 110H92"/>`
-    +`<path d="M394 122V58l56-32 56 32v64z"/><rect x="428" y="84" width="44" height="38"/><path d="M428 98H472M428 110H472"/>`
-    +IR_ARTE.seta(150,372,48)+IR_ARTE.seta(372,150,92)
+  'C.E': IR_ARTE.piso()
+    // estante: montantes azuis, travessas laranja e caixas
+    +`<rect x="250" y="12" width="236" height="110" fill="#fff" opacity=".08"/>`
+    +`<rect x="250" y="12" width="7" height="110" fill="#1B3FB8"/><rect x="365" y="12" width="7" height="110" fill="#1B3FB8"/><rect x="479" y="12" width="7" height="110" fill="#1B3FB8"/>`
+    +`<rect x="250" y="48" width="236" height="5" fill="#FE5000"/><rect x="250" y="84" width="236" height="5" fill="#FE5000"/><rect x="250" y="120" width="236" height="4" fill="#FE5000"/>`
+    +IR_ARTE.caixa(262,24,34,24)+IR_ARTE.caixa(302,28,28,20)+IR_ARTE.caixa(378,22,38,26)+IR_ARTE.caixa(424,26,30,22)
+    +IR_ARTE.caixa(266,60,40,24)+IR_ARTE.caixa(314,62,38,22)+IR_ARTE.caixa(382,58,30,26)+IR_ARTE.caixa(434,60,40,24)
+    +IR_ARTE.caixa(270,96,36,24)+IR_ARTE.caixa(390,98,44,22)
+    +`<g class="an-varre"><rect x="251" y="10" width="3" height="114" fill="#FF6B4A"/><rect x="246" y="10" width="13" height="114" fill="#FF6B4A" opacity=".25"/></g>`
+    // prancheta com check e etiqueta de código de barras
+    +`<rect x="56" y="16" width="88" height="106" rx="8" fill="#F5F7FB"/><rect x="82" y="10" width="36" height="14" rx="4" fill="#7C86A5"/>`
+    +`<path class="an-check" d="M72 58l10 10 20-24" stroke="#1FB36B" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 88h56M72 102h56" stroke="#B9C2D6" stroke-width="4" stroke-linecap="round"/>`
+    +`<rect x="164" y="54" width="70" height="56" rx="4" fill="#fff"/><path d="M172 60v44M178 60v44M184 60v44M192 60v44M198 60v44M204 60v44M212 60v44M218 60v44M226 60v44" stroke="#1B1F2E" stroke-width="3"/>`
+    +`<g class="an-laser"><rect x="164" y="60" width="70" height="3" fill="#FF3B30"/><rect x="164" y="56" width="70" height="11" fill="#FF3B30" opacity=".25"/></g>`,
+  TSF: IR_ARTE.piso()+IR_ARTE.galpao(14,'#8793AE','#5B6785')+IR_ARTE.galpao(394,'#9A86D6','#5E4AA6')
+    +IR_ARTE.seta(150,372,48,'#FFC09A')+IR_ARTE.seta(372,150,92,'#9CF3C0')
     +[0,-1.4,-2.8].map(d=>`<g class="an-ida" style="animation-delay:${d}s">${IR_ARTE.caixa(160,26,24,18)}</g>`).join('')
     +[0,-1.4,-2.8].map(d=>`<g class="an-volta" style="animation-delay:${d}s">${IR_ARTE.caixa(340,70,24,18)}</g>`).join('')
 };
+IR_TRANS_SETOR_ARTE.TRN = IR_TRANS_SETOR_ARTE.TSF; // setor genérico "Transitório" usa a cena de transferência
 const IR_TRANS_SETOR_COR = {
   'C.E':'#001A72', INB:'#2E6F9E', OUT:'#B3261E',
-  TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6'
+  TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6', TRN:'#0F6E8C'
 };
 /* O setor dono do endereço vem da CLASSE LOCAL do WMS: TSF, C.E, INB, OUT, TRP e
    REV são os códigos que a operação cadastra. Endereço novo com a classe certa
@@ -340,12 +385,33 @@ function irTransClasseChave(c){
   const k = String(c||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
   return k || '_SEM';
 }
+/* QRY0014: o Grupo Classe TRANS diz quais endereços são transitórios. Com ela
+   carregada, tudo que não é TRAN fica fora dos transitórios (é armazenagem,
+   picking, etc.), qualquer que seja a classe local. Sem ela, vale a regra antiga. */
+function irTransCarregaQ14(q){
+  IR.q14 = q || null;
+  IR._q14Ref = null;
+  IR._q14Ids = q && q.ids && q.ids.length ? new Set(q.ids.map(String)) : null;
+  IR._transGanhoLocal = null;
+}
+// A QRY0014 só vale se casar com o estoque: se nenhum endereço da 390 aparece nela
+// (ID diferente, arquivo errado), ignora o filtro em vez de esvaziar o dash.
+function irTransQ14Ativa(){
+  if(!IR._q14Ids || !IR.est390Locais) return false;
+  if(IR._q14Ref !== IR.est390Locais){
+    IR._q14Ref = IR.est390Locais;
+    IR._q14Casa = IR.est390Locais.some(l=>IR._q14Ids.has(String(l.local)));
+  }
+  return IR._q14Casa;
+}
 function irTransSetorDe(l){
+  if(IR._q14Ids && irTransQ14Ativa() && !IR._q14Ids.has(String(l.local))) return 'COLETA';
   const cfg = (IR.transClasses||{})[irTransClasseChave(l.clal)];
   if(cfg){
     if(cfg.coleta) return 'COLETA';
     if(cfg.setor) return cfg.setor;
   }
+  if(irTransClasseChave(l.clal)==='TRANS') return 'TRN'; // classe TRANS do WMS = transitório
   const clal = IR_TRANS_CLASSE_MAPA[String(l.clal||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase()];
   if(clal) return clal;
   // Sem classe cadastrada não há setor. O palpite por prefixo saiu: ele colocava
@@ -1001,9 +1067,9 @@ function irRenderTransitorios(){
       "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
   }
   const c = irTransCalc();
+  irTransSnapshotSeNecessario(c, c.lista.filter(g=>g.setor && g.setor!=='IGN')); // um ponto por dia no histórico
   const m = IR.est390Meta || {};
   const logs = irTransLogsPresentes();
-  const naoClass = c.lista.find(g=>!g.setor);
   return `
     <div class="ofe-head" style="margin-bottom:4px;">
       <h3 style="margin:0;">Transitórios</h3>
@@ -1011,10 +1077,6 @@ function irRenderTransitorios(){
     </div>
     ${irRenderTransEmailForm()}
     ${irTransBoletimHtml('rp-tela')}
-    ${naoClass ? `<div class="panel"><div class="ofe-head">
-      <h3>Não classificado</h3>
-      <span class="field-hint">${irFmtMoney(naoClass.valor)} · ${irFmtInt(naoClass.locais.length)} endereços · ${irFmtInt(naoClass.prefixos.size)} transitórios</span>
-    </div>${irTransTabelaPrefixos(naoClass)}</div>` : ''}
   `;
 }
 /* Uma tabela por setor, no formato do relatório de pendência: uma linha por
@@ -1134,7 +1196,7 @@ function irTransPainelSetorReport(g, classe){
   // simples (sem fingir saber a idade do saldo).
   return `<div class="rp-setor" style="--setor-cor:${corSetor}">
     <div class="rp-setor-head">
-      <svg class="rp-setor-fundo" viewBox="0 0 520 140" preserveAspectRatio="xMaxYMax meet" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IR_TRANS_SETOR_ARTE[g.setor]||''}</svg>
+      <svg class="rp-setor-fundo" viewBox="0 0 520 140" preserveAspectRatio="xMaxYMax meet" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IR_ARTE_DEFS}${IR_TRANS_SETOR_ARTE[g.setor]||''}</svg>
       <div class="rp-setor-tit"><span class="rp-setor-badge">Pendência de movimentação</span>
         <h2>${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</h2></div>
       <div class="rp-setor-kpis">
@@ -1191,35 +1253,6 @@ function irTransPainelSetorReport(g, classe){
       </tr></tfoot>
     </table></div>
   </div>`;
-}
-/* Os prefixos sem setor, com o botão de classificar em cada linha. É por aqui que
-   o mapa vai sendo corrigido, sem menu de configuração separado. */
-function irTransTabelaPrefixos(g){
-  const porPrefixo = new Map();
-  for(const l of g.locais){
-    const chave = irTransChave(l);
-    if(!porPrefixo.has(chave)) porPrefixo.set(chave, {x1:chave, prefixo:l.x1, valor:0, qtd:0, n:0, ex:l.desc, clal:new Set()});
-    const p = porPrefixo.get(chave); p.valor += l.valor; p.qtd += l.qtd; p.n++;
-    if(l.clal) p.clal.add(l.clal);
-  }
-  const lista = Array.from(porPrefixo.values()).sort((a,b)=>b.valor-a.valor);
-  return `<div class="table-wrap"><div class="table-scroll" style="max-height:420px;">
-    <table class="conc-table">
-      <thead><tr><th>Local transitório</th><th>Exemplo</th><th>Classe no WMS</th><th class="num">Endereços</th><th class="num">Peças</th><th class="num">Valor</th><th>Setor</th></tr></thead>
-      <tbody>${lista.map(p=>`<tr>
-        <td class="mono">${irEsc(p.x1||'(vazio)')}</td>
-        <td>${irEsc(p.ex||'')}</td>
-        <td class="mono">${irEsc(Array.from(p.clal||[]).join(', ') || '—')}</td>
-        <td class="mono">${irFmtInt(p.n)}</td>
-        <td class="mono">${irFmtInt(p.qtd)}</td>
-        <td class="mono">${irFmtMoney(p.valor)}</td>
-        <td><select onchange="irTransSetPrefixo('${irEsc(p.prefixo||p.x1)}', this.value)">
-          <option value="">—</option>
-          ${IR_TRANS_SETORES.map(x=>`<option value="${x}">${irEsc(IR_TRANS_SETOR_NOME[x]||x)}</option>`).join('')}
-        </select></td>
-      </tr>`).join('')}</tbody>
-    </table>
-  </div></div>`;
 }
 /* Boletim em imagem pros gestores: é o MESMO painel da tela, reaproveitado por
    setor, e não uma segunda montagem parecida. Duas montagens é como o boletim
@@ -1430,13 +1463,6 @@ function irTransSvgHistorico(historico, campo, cor){
     ${dots}${labels}
   </svg>`;
 }
-/* Em branco de propósito: o conteúdo antigo (cartões, ranking, risco de perda,
-   gráfico de evolução) foi apagado a pedido do usuário pra reconstruir o
-   painel do zero, peça por peça, com o layout aprovado. Até lá, só o título. */
-function irRenderTransIndicadores(){
-  return `<div class="ofe-head"><h3>Indicadores</h3>
-    <span class="field-hint">Em construção — layout sendo refeito do zero.</span></div>`;
-}
 /* Layout único do relatório: o boletim por e-mail e a tela do app usam esta mesma
    montagem (hero com KPIs, locais ofensores, um bloco por setor). `classe` troca só
    a largura: rp-page-wide é a folha fixa da imagem; rp-tela se adapta à janela. */
@@ -1558,6 +1584,28 @@ function irUpdateProgressUI390(){
 function irOnFile160(f){ if(!f) return; IR.est160File = f; irRenderView(); }
 function irOnDropFile160(e){ e.preventDefault(); const f = e.dataTransfer.files[0]; if(f) irOnFile160(f); }
 function irRemoveFile160(){ IR.est160File = null; irRenderView(); }
+function irProcessar14(){
+  if(IR.q14Processing || !IR.q14File) return Promise.resolve(false);
+  IR.q14Processing = true;
+  return IR.q14File.arrayBuffer().then(buf=>new Promise(resolve=>{
+    const worker = irNovoWorker();
+    worker.onmessage = async ev=>{
+      const msg = ev.data;
+      if(msg.type==='error14'){
+        IR.q14Processing = false; worker.terminate();
+        irShowToast('Erro na QRY0014: '+msg.message, true); resolve(false);
+      } else if(msg.type==='done14'){
+        if(window.LDM_NUVEM) LDM_NUVEM.marcar();
+        IR.q14Processing = false; worker.terminate();
+        irTransCarregaQ14(await irGetConfig('transitorio-q14'));
+        IR.q14File = null; IR._transGanhos = null;
+        irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRANS) na QRY0014.');
+        irRenderView(); resolve(true);
+      }
+    };
+    worker.postMessage({type:'process14', buf14:buf}, [buf]);
+  })).catch(err=>{ IR.q14Processing = false; irShowToast('Erro na QRY0014: '+err.message, true); return false; });
+}
 function irProcessar160(){
   if(IR.est160Processing || !IR.est160File) return Promise.resolve(false);
   IR.est160Processing = true; IR.est160Progress = {stage:'Lendo arquivo...', pct:0};
@@ -1713,6 +1761,8 @@ function irRenderBasesAvulsas(){
    config 'transitorio-almox', que vai para a nuvem com as outras configs.
    Quem só visualiza não importa nada. */
 const IR_ALMOX = [
+  // QRY0014 vem primeiro: diz quais endereços são transitórios (grupo TRAN).
+  {id:'QRY0014', set:f=>{ IR.q14File = f; }, proc:()=>irProcessar14(), data:()=>IR.q14 && IR.q14.importadoEm},
   {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
   // forcar: reprocessa o MESMO arquivo (mesma data de modificação) uma vez, mesmo
   // sem novidade no Almoxarifado — usado quando o processamento ganhou um dado que
@@ -1724,7 +1774,7 @@ const IR_ALMOX = [
 async function irAutoAlmox(manual){
   const A = window.LDM_ALMOX;
   if(!A || window.LDM_SOMENTE_LEITURA || IR.almoxRodando || IR.initErro) return;
-  if(IR.est390Processing || IR.est160Processing || IR.net410Processing) return;
+  if(IR.est390Processing || IR.est160Processing || IR.net410Processing || IR.q14Processing) return;
   if(!manual && window.LDM_NUVEM && LDM_NUVEM.ocupado && LDM_NUVEM.ocupado()) return;
   IR.almoxRodando = true; if(manual) irRenderView();
   let feitos = 0;
@@ -1839,6 +1889,7 @@ async function irInit(){
     IR.transSetores = await irSeedTransSetoresIfEmpty();
     IR.transNomes = await irGetConfig('transitorio-nomes') || {};
     IR.transClasses = await irGetConfig('transitorio-classes') || {};
+    irTransCarregaQ14(await irGetConfig('transitorio-q14'));
     IR.transEmail = await irGetConfig('transitorio-email');
     IR.est390Ficha = await irGetConfig('estoque390-ficha');
     IR.transHistorico = await irGetTransHistoricoTodos();
