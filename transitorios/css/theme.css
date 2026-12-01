@@ -1143,6 +1143,8 @@ table.rp-setor-table td{ padding:2px 6px; border-bottom:1px solid #EEF0F4; }
 table.rp-setor-table tbody tr:nth-child(even){ background:#FAFBFC; }
 table.rp-setor-table td.cod{ font-weight:800; white-space:nowrap; }
 table.rp-setor-table td.desc{ color:#6B7280; white-space:nowrap; font-size:12px; }
+table.rp-setor-table td.desc{ cursor:text; }
+table.rp-setor-table td.desc .rp-desc-input{ width:100%; min-width:140px; font:inherit; padding:2px 5px; border:1px solid #FE5000; border-radius:5px; background:#fff; color:#1D1F2A; }
 table.rp-setor-table td.num{ text-align:center; font-variant-numeric:tabular-nums; }
 table.rp-setor-table td.num.atraso{ color:#C83812; font-weight:800; }
 table.rp-setor-table td.valor{ text-align:right; font-weight:700; white-space:nowrap; }

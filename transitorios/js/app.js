@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v12';
+const IR_APP_VERSION = 'v13';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -405,6 +405,20 @@ async function irTransSetNome(prefixo, nome){
   IR.transNomes = mapa;
   await irSetConfig('transitorio-nomes', mapa);
   irRenderView();
+}
+// Edição do nome no próprio lugar: duplo clique, Enter salva, Esc cancela.
+function irTransEditarNome(td, chave){
+  if(td.querySelector('input')) return;
+  const atual = irTransNome(chave);
+  td.innerHTML = '<input class="rp-desc-input" type="text" maxlength="60" value="'+irEsc(atual)+'">';
+  const inp = td.firstChild; inp.focus(); inp.select();
+  let feito = false;
+  const salvar = ok=>{
+    if(feito) return; feito = true;
+    if(ok && inp.value.trim() !== atual) irTransSetNome(chave, inp.value); else irRenderView();
+  };
+  inp.addEventListener('keydown', ev=>{ if(ev.key==='Enter') salvar(true); else if(ev.key==='Escape') salvar(false); });
+  inp.addEventListener('blur', ()=>salvar(true));
 }
 // Ordem fixa dos LOGs, pra tabela não trocar de coluna a cada importação.
 const IR_TRANS_LOGS = ['LOG 1','LOG 2','LOG 3','LOG 4','LOG 5','LOG 6','EMBALAGEM','S/CAD'];
@@ -1059,6 +1073,9 @@ function irTransPainelSetorReport(g, classe){
   const nivel = foraPct>=50 ? 'alto' : (foraPct>=25 ? 'medio' : 'baixo');
   const corSetor = IR_TRANS_SETOR_COR[g.setor] || '#001A72';
   const kpi = (rot, val) => `<div><span class="rp-setor-kpi-lbl">${irEsc(rot)}</span><strong>${val}</strong></div>`;
+  // Duplo clique na Descrição renomeia o transitório (só na tela e só pra quem pode editar).
+  const descEdit = chave => (interativo && !window.LDM_SOMENTE_LEITURA)
+    ? ` title="Clique duas vezes para editar o nome" ondblclick="irTransEditarNome(this,'${irEsc(chave).replace(/'/g,"\\'")}')"` : '';
   // Sem a QRY0160 não tem idade de ninguém — a coluna "Fora do prazo" vira "—"
   // em vez de inventar um número, e a grade de D0-D7 dá lugar a uma tabela
   // simples (sem fingir saber a idade do saldo).
@@ -1088,7 +1105,7 @@ function irTransPainelSetorReport(g, classe){
       </thead>
       <tbody>${linhas.map(p=>temData ? `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
-        <td class="desc">${irEsc(irTransNome(p.x1))}</td>
+        <td class="desc"${descEdit(p.x1)}>${irEsc(irTransNome(p.x1))}</td>
         ${cols.map(l=>{
           if(!p.cel[l]) return `<td class="num">0</td>`;
           let tip = '';
@@ -1103,7 +1120,7 @@ function irTransPainelSetorReport(g, classe){
         <td class="num valor ${p.ganhoValor>0?'dup':''}">${p.ganhoValor>0 ? irFmtMoney(p.ganhoValor) : '—'}</td>
       </tr>` : `<tr>
         <td class="cod">${irEsc(p.x1||'(vazio)')}</td>
-        <td class="desc">${irEsc(irTransNome(p.x1))}</td>
+        <td class="desc"${descEdit(p.x1)}>${irEsc(irTransNome(p.x1))}</td>
         <td class="num">${irFmtInt(p.qtd)}</td>
         <td class="num valor">${irFmtMoney(p.valor)}</td>
         <td class="num valor ${p.ganhoValor>0?'dup':''}">${p.ganhoValor>0 ? irFmtMoney(p.ganhoValor) : '—'}</td>
