@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v16';
+const IR_APP_VERSION = 'v17';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -1001,6 +1001,7 @@ function irRenderTransitorios(){
       "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
   }
   const c = irTransCalc();
+  irTransSnapshotSeNecessario(c, c.lista.filter(g=>g.setor && g.setor!=='IGN')); // um ponto por dia no histórico
   const m = IR.est390Meta || {};
   const logs = irTransLogsPresentes();
   const naoClass = c.lista.find(g=>!g.setor);
@@ -1429,13 +1430,6 @@ function irTransSvgHistorico(historico, campo, cor){
     <polyline points="${pts}" fill="none" stroke="${cor}" stroke-width="2.5"></polyline>
     ${dots}${labels}
   </svg>`;
-}
-/* Em branco de propósito: o conteúdo antigo (cartões, ranking, risco de perda,
-   gráfico de evolução) foi apagado a pedido do usuário pra reconstruir o
-   painel do zero, peça por peça, com o layout aprovado. Até lá, só o título. */
-function irRenderTransIndicadores(){
-  return `<div class="ofe-head"><h3>Indicadores</h3>
-    <span class="field-hint">Em construção — layout sendo refeito do zero.</span></div>`;
 }
 /* Layout único do relatório: o boletim por e-mail e a tela do app usam esta mesma
    montagem (hero com KPIs, locais ofensores, um bloco por setor). `classe` troca só
