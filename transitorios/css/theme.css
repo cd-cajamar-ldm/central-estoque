@@ -1753,3 +1753,37 @@ table.bt-table tfoot td{
 .cl-coleta{ background:#E3E8F7; color:#001A72; }
 .cl-trans{ background:#E4F3EA; color:#1F8A52; }
 .cl-pend{ background:#FFE9DD; color:#C25A1E; }
+
+/* Animação da arte de fundo dos cabeçalhos de setor (desliga com "reduzir movimento"). */
+.rp-setor-fundo .an-roda{ transform-box:fill-box; transform-origin:center; animation:anSpin .8s linear infinite; }
+.rp-setor-fundo .an-gira{ transform-box:view-box; transform-origin:259px 76px; animation:anSpin 9s linear infinite; }
+.rp-setor-fundo .an-bob{ animation:anBob .45s ease-in-out infinite alternate; }
+.rp-setor-fundo .an-dash{ stroke-dasharray:10 10; animation:anDash .5s linear infinite; }
+.rp-setor-fundo .an-poste{ animation:anPoste 2.4s linear infinite; }
+.rp-setor-fundo .an-chega{ animation:anChega 10s cubic-bezier(.2,.7,.2,1) infinite; }
+.rp-setor-fundo .an-parte{ animation:anParte 10s cubic-bezier(.6,0,.8,.4) infinite; }
+.rp-setor-fundo .an-garfo{ animation:anGarfo 3.6s ease-in-out infinite alternate; }
+.rp-setor-fundo .an-esq{ animation:anEsq 4.8s linear infinite; }
+.rp-setor-fundo .an-dir{ animation:anDir 4.8s linear infinite; }
+.rp-setor-fundo .an-ida{ animation:anIda 4.2s linear infinite; }
+.rp-setor-fundo .an-volta{ animation:anVolta 4.2s linear infinite; }
+.rp-setor-fundo .an-varre{ animation:anVarre 3.4s ease-in-out infinite alternate; }
+.rp-setor-fundo .an-laser{ animation:anLaser 1.3s ease-in-out infinite alternate; }
+.rp-setor-fundo .an-check{ stroke-dasharray:40; animation:anCheck 2.8s ease-in-out infinite; }
+.rp-setor-fundo .an-fumo{ animation:anFumo 1.6s ease-out infinite; }
+@keyframes anSpin{ to{ transform:rotate(360deg); } }
+@keyframes anBob{ to{ transform:translateY(-1.8px); } }
+@keyframes anDash{ to{ stroke-dashoffset:-20; } }
+@keyframes anPoste{ to{ transform:translateX(-160px); } }
+@keyframes anChega{ 0%{ transform:translateX(150px); opacity:0; } 10%{ opacity:1; } 38%,86%{ transform:translateX(0); opacity:1; } 100%{ transform:translateX(0); opacity:0; } }
+@keyframes anParte{ 0%{ transform:translateX(0); opacity:0; } 8%,58%{ transform:translateX(0); opacity:1; } 90%{ transform:translateX(170px); opacity:1; } 100%{ transform:translateX(170px); opacity:0; } }
+@keyframes anGarfo{ from{ transform:translateX(0); } to{ transform:translateX(-44px); } }
+@keyframes anEsq{ 0%{ transform:translateX(0); opacity:0; } 12%,85%{ opacity:1; } 100%{ transform:translateX(-135px); opacity:0; } }
+@keyframes anDir{ 0%{ transform:translateX(0); opacity:0; } 12%,85%{ opacity:1; } 100%{ transform:translateX(135px); opacity:0; } }
+@keyframes anIda{ 0%{ transform:translateX(0); opacity:0; } 10%,88%{ opacity:1; } 100%{ transform:translateX(190px); opacity:0; } }
+@keyframes anVolta{ 0%{ transform:translateX(0); opacity:0; } 10%,88%{ opacity:1; } 100%{ transform:translateX(-190px); opacity:0; } }
+@keyframes anVarre{ to{ transform:translateX(230px); } }
+@keyframes anLaser{ from{ transform:translateY(0); } to{ transform:translateY(40px); } }
+@keyframes anCheck{ 0%{ stroke-dashoffset:40; } 40%,80%{ stroke-dashoffset:0; } 100%{ stroke-dashoffset:-40; } }
+@keyframes anFumo{ 0%{ transform:translateY(0); opacity:.9; } 100%{ transform:translateY(-22px); opacity:0; } }
+@media(prefers-reduced-motion:reduce){ .rp-setor-fundo *{ animation:none !important; } }

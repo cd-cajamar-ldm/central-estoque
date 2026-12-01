@@ -312,9 +312,6 @@ function irRenderBaseTransitorios(){
       </div>
     </div>
     <div class="ofe-resumo" id="btResumo">${irBaseResumo(linhas)}</div>
-    <p class="field-hint">Clique no título da coluna para ordenar; o campo abaixo do título filtra aquela coluna.
-    Esta aba é só de consulta — ela não entra no report por setor nem no boletim por e-mail.
-    ${irTransTemData() ? '' : 'A idade máxima só aparece com a QRY0160 importada.'}</p>
     <div class="table-wrap"><div class="table-scroll" style="max-height:min(68vh,760px);">
       <table class="bt-table">
         <thead><tr>${irBaseCabecalho(todas)}</tr></thead>
@@ -383,8 +380,6 @@ function irRenderClassesWms(){
       <div class="ofe-num"><span class="ofe-num-lbl">Marcadas como coleta</span><strong class="mono">${irFmtInt(nColeta)}</strong></div>
       <div class="ofe-num"><span class="ofe-num-lbl">Sem decisão</span><strong class="mono">${irFmtInt(nPend)}</strong></div>
     </div>
-    <p class="field-hint">Marque <b>É de coleta</b> nas classes que são de picking/armazenagem: elas saem dos transitórios.
-    Nas demais, escolha o setor (ou deixe no padrão). A decisão fica salva e vale por cima do cadastro do WMS.</p>
     <div class="table-wrap"><div class="table-scroll" style="max-height:min(70vh,780px);">
       <table class="conc-table cl-table">
         <thead><tr><th>Classe</th><th>Exemplos de endereço</th><th class="num">Endereços</th><th class="num">Com saldo</th><th class="num">Peças</th><th class="num">Valor</th><th>Coleta?</th><th>Setor</th><th>Situação</th></tr></thead>

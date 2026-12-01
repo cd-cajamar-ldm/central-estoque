@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v15';
+const IR_APP_VERSION = 'v16';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -255,56 +255,65 @@ const IR_TRANS_SETOR_NOME = {
 // Só pro boletim (barra de cor ao lado do nome do setor) — a tela usa o azul/
 // laranja de marca pra tudo, mas o boletim precisa diferenciar setor por cor
 // pra quem olha rápido na imagem achar o bloco certo.
-// Arte de fundo de cada setor: cena em traço (viewBox 520x140) desenhada por peças
-// — caixa, palete, caminhão, doca, estante — pra o cabeçalho "contar" o que o setor
-// faz. Traço branco, bem leve, por cima da foto do corredor tingida na cor do setor.
+// Arte de fundo de cada setor: cena em traço (viewBox 520x140) montada por peças —
+// caixa, palete, caminhão, doca, empilhadeira, estante — e ANIMADA por CSS (classes
+// an-*): caminhão chegando/saindo, rodas girando, caixas correndo pela seta, laser de
+// leitura, setas de retorno girando. Traço branco leve sobre a foto do corredor.
 const IR_ARTE = {
   caixa:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/><path d="M${x} ${y+h*.32}h${w}M${x+w/2} ${y}v${h*.32}"/>`,
   palete:(x,y,w)=>`<path d="M${x} ${y}h${w}v6h-${w}zM${x+5} ${y+6}v7M${x+w/2} ${y+6}v7M${x+w-5} ${y+6}v7"/>`,
   seta:(x1,x2,y)=>{ const d = x2>x1?-1:1; return `<path d="M${x1} ${y}H${x2}M${x2+d*12} ${y-8}L${x2} ${y}L${x2+d*12} ${y+8}"/>`; },
-  roda:(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r*.35}"/>`,
-  caminhao:(x,y)=>`<rect x="${x}" y="${y}" width="150" height="62" rx="3"/><path d="M${x+150} ${y+16}h34l24 26v20h-58z"/><path d="M${x+158} ${y+24}h20l12 16h-32z"/>`
-    +`<path d="M${x+10} ${y+22}h110M${x+10} ${y+40}h110"/>`+IR_ARTE_RODAS(x,y),
+  roda:(x,y,r)=>`<g class="an-roda"><circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x-r} ${y}H${x+r}M${x} ${y-r}V${y+r}"/></g>`,
+  cabine:(x,y)=>`<path d="M${x} ${y}h32l24 26v18h-56z"/><path d="M${x+8} ${y+8}h18l12 16h-30z"/>`,
+  predios:()=>`<g opacity=".5"><path d="M136 122V84h22v38M180 122V96h18v26M468 122V68h30v54M500 122V92h20v26"/><path d="M142 92h10M142 102h10M474 78h18M474 90h18M474 102h18"/></g>`,
+  empilhadeira:(x,y,comCaixa)=>`<rect x="${x}" y="${y}" width="34" height="22" rx="2"/><path d="M${x+6} ${y}V${y-12}h20V${y}"/><path d="M${x+40} ${y-30}V${y+22}M${x+40} ${y+20}h26"/>`
+    +(comCaixa?`<rect x="${x+42}" y="${y}" width="22" height="20" rx="2"/>`:'')
+    +`<circle cx="${x+9}" cy="${y+26}" r="6"/><circle cx="${x+27}" cy="${y+26}" r="6"/>`,
+  poste:(x)=>`<path d="M${x} 62V122M${x-12} 72H${x+12}M${x-9} 82H${x+9}"/>`,
+  fumaca:(x,y)=>`<circle class="an-fumo" cx="${x}" cy="${y}" r="4"/><circle class="an-fumo" style="animation-delay:-.8s" cx="${x+5}" cy="${y}" r="3"/>`
 };
-function IR_ARTE_RODAS(x,y){ return IR_ARTE.roda(x+34,y+66,11)+IR_ARTE.roda(x+78,y+66,11)+IR_ARTE.roda(x+180,y+66,11); }
 function irArteDoca(dir){
-  const A = IR_ARTE;
-  return `<path d="M0 122H520"/>`
-    // doca (prédio com porta de rolo)
-    +`<rect x="14" y="36" width="116" height="86"/><rect x="40" y="60" width="64" height="62"/><path d="M40 76H104M40 92H104M40 108H104"/>`
-    // palete com caixas
-    +A.palete(172,110,76)+A.caixa(178,84,30,26)+A.caixa(212,84,30,26)+A.caixa(194,58,32,26)
-    // carreta aberta
-    +`<rect x="292" y="60" width="130" height="62"/><path d="M422 78h32l24 26v18h-56z"/>`
+  const A = IR_ARTE, entra = dir==='in';
+  const truck = `<rect x="292" y="60" width="130" height="62"/>`+A.cabine(422,78).replace('h32l24','h32l24')
     +A.caixa(300,96,30,26)+A.caixa(334,96,30,26)+A.caixa(366,96,30,26)+A.caixa(316,70,32,26)
-    +A.roda(330,126,10)+A.roda(372,126,10)+A.roda(462,126,10)
-    +(dir==='in' ? A.seta(280,150,28) : A.seta(150,280,28));
+    +A.roda(330,126,10)+A.roda(372,126,10)+A.roda(462,126,10);
+  const esteira = [0,-1.6,-3.2].map(d=>`<g class="${entra?'an-esq':'an-dir'}" style="animation-delay:${d}s">${A.caixa(entra?300:150,14,16,13)}</g>`).join('');
+  return `<path d="M0 122H520"/>`+A.predios()
+    +`<rect x="14" y="36" width="116" height="86"/><rect x="40" y="60" width="64" height="62"/><path d="M40 76H104M40 92H104M40 108H104"/>`
+    +A.palete(146,110,64)+A.caixa(152,84,26,26)+A.caixa(180,84,26,26)+A.caixa(166,58,28,26)
+    +`<g class="an-garfo">${A.empilhadeira(236,92,true)}</g>`
+    +`<g class="${entra?'an-chega':'an-parte'}">${truck}</g>`
+    +(entra ? A.seta(280,150,28) : A.seta(150,280,28))+esteira;
 }
 const IR_TRANS_SETOR_ARTE = {
   INB: irArteDoca('in'),
   OUT: irArteDoca('out'),
-  TRP: `<path d="M0 122H520"/>`
-    +`<rect x="120" y="34" width="210" height="88" rx="3"/><path d="M120 60H330M120 86H330"/><path d="M330 56h56l38 40v26h-94z"/><path d="M342 66h34l20 26h-54z"/>`
-    +IR_ARTE.roda(170,124,13)+IR_ARTE.roda(226,124,13)+IR_ARTE.roda(386,124,13)
-    +`<path d="M20 136H100M130 136H210" stroke-dasharray="8 8"/><path d="M60 96a14 14 0 1 1 .1 0zM60 96v14"/><circle cx="60" cy="82" r="4"/>`
-    +`<path d="M470 28v70M470 28h28l-8 10 8 10h-28"/>`,
-  REV: `<path d="M0 122H520"/>`+IR_ARTE.palete(210,104,92)
+  TRP: `<g opacity=".55">${[-100,60,220,380,540,700].map(x=>`<g class="an-poste">${IR_ARTE.poste(x)}</g>`).join('')}</g>`
+    +`<path d="M0 122H520"/><path class="an-dash" d="M0 134H520"/>`
+    +`<g class="an-bob"><rect x="120" y="34" width="210" height="88" rx="3"/><path d="M120 60H330M120 86H330"/>`
+    +IR_ARTE.cabine(330,56).replace('h32l24 26v18h-56z','h56l38 40v26h-94z').replace('M338 64h18l12 16h-30z','M342 66h34l20 26h-54z')
+    +IR_ARTE.roda(170,124,13)+IR_ARTE.roda(226,124,13)+IR_ARTE.roda(386,124,13)+IR_ARTE.fumaca(112,50)+`</g>`
+    +`<path d="M60 96a14 14 0 1 1 .1 0zM60 96v14"/><circle cx="60" cy="82" r="4"/><path d="M470 28v70M470 28h28l-8 10 8 10h-28"/>`,
+  REV: `<path d="M0 122H520"/>`+IR_ARTE.predios()+IR_ARTE.palete(210,104,92)
     +IR_ARTE.caixa(222,78,34,26)+IR_ARTE.caixa(262,78,34,26)+IR_ARTE.caixa(240,52,36,26)
-    +`<path d="M196 70A64 64 0 0 1 318 38"/><path d="M308 18l12 22-24 6"/><path d="M322 88A64 64 0 0 1 200 112"/><path d="M210 128l-12-22 24-6"/>`
-    +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56)
-    +IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56),
+    +`<g class="an-gira"><path d="M196 70A64 64 0 0 1 318 38"/><path d="M308 18l12 22-24 6"/><path d="M322 88A64 64 0 0 1 200 112"/><path d="M210 128l-12-22 24-6"/></g>`
+    +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56)+IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56)
+    +[0,-1.5].map(d=>`<g class="an-dir" style="animation-delay:${d}s">${IR_ARTE.caixa(448,92,14,12)}</g>`).join(''),
   'C.E': `<path d="M0 122H520"/>`
     +`<rect x="250" y="14" width="236" height="108"/><path d="M250 50H486M250 86H486M368 14V122"/>`
     +IR_ARTE.caixa(258,24,34,26)+IR_ARTE.caixa(300,28,28,22)+IR_ARTE.caixa(376,22,38,28)+IR_ARTE.caixa(422,26,30,24)
     +IR_ARTE.caixa(262,60,40,26)+IR_ARTE.caixa(312,62,38,24)+IR_ARTE.caixa(380,58,30,28)+IR_ARTE.caixa(432,60,40,26)
     +IR_ARTE.caixa(266,96,36,26)+IR_ARTE.caixa(386,98,44,24)
-    +`<rect x="60" y="18" width="84" height="104" rx="7"/><path d="M84 18h36v12H84z"/><path d="M76 56l9 9 17-20M76 84h52M76 100h52"/>`
-    +`<path d="M176 60v44M182 60v44M188 60v44M196 60v44M202 60v44M208 60v44M216 60v44M222 60v44"/>`,
+    +`<g class="an-varre"><path d="M252 12V124" stroke="#FFB08A" stroke-width="3"/></g>`
+    +`<rect x="60" y="18" width="84" height="104" rx="7"/><path d="M84 18h36v12H84z"/><path class="an-check" d="M76 56l9 9 17-20"/><path d="M76 84h52M76 100h52"/>`
+    +`<path d="M176 60v44M182 60v44M188 60v44M196 60v44M202 60v44M208 60v44M216 60v44M222 60v44"/>`
+    +`<g class="an-laser"><path d="M170 62H228" stroke="#FFB08A" stroke-width="3"/></g>`,
   TSF: `<path d="M0 122H520"/>`
     +`<path d="M14 122V58l56-32 56 32v64z"/><rect x="48" y="84" width="44" height="38"/><path d="M48 98H92M48 110H92"/>`
     +`<path d="M394 122V58l56-32 56 32v64z"/><rect x="428" y="84" width="44" height="38"/><path d="M428 98H472M428 110H472"/>`
     +IR_ARTE.seta(150,372,48)+IR_ARTE.seta(372,150,92)
-    +IR_ARTE.caixa(220,20,30,22)+IR_ARTE.caixa(290,100,30,22)
+    +[0,-1.4,-2.8].map(d=>`<g class="an-ida" style="animation-delay:${d}s">${IR_ARTE.caixa(160,26,24,18)}</g>`).join('')
+    +[0,-1.4,-2.8].map(d=>`<g class="an-volta" style="animation-delay:${d}s">${IR_ARTE.caixa(340,70,24,18)}</g>`).join('')
 };
 const IR_TRANS_SETOR_COR = {
   'C.E':'#001A72', INB:'#2E6F9E', OUT:'#B3261E',
@@ -1004,18 +1013,8 @@ function irRenderTransitorios(){
     ${irTransBoletimHtml('rp-tela')}
     ${naoClass ? `<div class="panel"><div class="ofe-head">
       <h3>Não classificado</h3>
-      <span class="field-hint">${irFmtMoney(naoClass.valor)} · ${irFmtInt(naoClass.locais.length)} endereços · ${irFmtInt(naoClass.prefixos.size)} transitórios. ${
-        // A classe local vem da QRY0390, casada por endereço. Endereço que tem data
-        // de movimento (logo, a 160 já viu) mas não tem classe é sinal de endereço
-        // que a 390 ainda não trouxe — reimportar ela de novo costuma resolver. Sem
-        // dizer isso, o usuário vai procurar cadastro errado no WMS em vez disso.
-        m.semBase390
-          ? 'A classe local vem da QRY0390: '+irFmtInt(m.semBase390)+' endereço(s) com data de movimento (QRY0160) não foram encontrados na 390 importada. Reimportar a QRY0390 atualizada costuma resolver.'
-          : 'Cadastre a classe local (TSF, C.E, INB, OUT, TRP, REV) no WMS e eles entram sozinhos; até lá, dá pra apontar o setor aqui.'
-      }</span>
+      <span class="field-hint">${irFmtMoney(naoClass.valor)} · ${irFmtInt(naoClass.locais.length)} endereços · ${irFmtInt(naoClass.prefixos.size)} transitórios</span>
     </div>${irTransTabelaPrefixos(naoClass)}</div>` : ''}
-    <p class="field-hint">Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · ${irFmtInt(m.locais||0)} endereços no CD · ${irFmtMoney(m.valorTotal||0)} no total.
-    ${irTransTemData() ? 'Idade do saldo contada da Data Movimento da QRY0160 até hoje.' : 'Importe a QRY0160 na aba Importação para abrir as colunas por idade do saldo — a QRY0390 não traz data de movimento.'}</p>
   `;
 }
 /* Uma tabela por setor, no formato do relatório de pendência: uma linha por
@@ -1472,7 +1471,7 @@ function irTransBoletimHtml(classe){
             transitório e afogariam o relatório. Ele continua visível na tela,
             que é onde se resolve o cadastro. */''}
       ${setores.map(g=>irTransPainelSetorReport(g, classe)).join('')}
-      <p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é acumulativo: sete dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>
+      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é acumulativo: sete dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
     </div>
   </div>`
 }
