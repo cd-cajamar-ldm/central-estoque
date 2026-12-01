@@ -2406,3 +2406,8 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 .ir-dados-novos::before{ content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:#FE5000; margin-right:8px; vertical-align:1px; }
 .ir-dados-novos:hover{ background:#0B2A9A; }
 .ir-dados-novos[hidden]{ display:none; }
+
+/* Quadro que completa sozinho logo após abrir (mesmo tamanho, sem pular a tela) */
+.dx-skel{ height:290px; border-radius:10px; background:linear-gradient(90deg, var(--surface2, rgba(120,130,150,.10)) 0%, rgba(120,130,150,.04) 50%, var(--surface2, rgba(120,130,150,.10)) 100%); background-size:200% 100%; animation:dxSkel 1.4s ease-in-out infinite; }
+@keyframes dxSkel{ from{ background-position:100% 0; } to{ background-position:-100% 0; } }
+@media (prefers-reduced-motion: reduce){ .dx-skel{ animation:none; } }
