@@ -41,13 +41,19 @@ const IR_STORES = {
    continuam lá; só a abertura falha. Aqui, nesse caso, reabrimos o banco na
    versão que ele já tem (sem informar versão): o esquema só cresce, então um
    banco mais novo tem todos os stores que este código conhece. */
+function irDbComFechoAutomatico(db){
+  // Sem isto, esta aba segura o banco aberto e trava a abertura/atualização do
+  // mesmo banco nos Transitórios (e em outras abas), que ficam com erro.
+  db.onversionchange = ()=>db.close();
+  return db;
+}
 function irOpenDB(){
   return irOpenDBNaVersao(IR_DB_VERSION).catch(err=>{
     if(!err || err.name !== 'VersionError') throw err;
     console.warn('Banco mais novo que o código — abrindo na versão existente.', err);
     return new Promise((resolve, reject)=>{
       const req = indexedDB.open(IR_DB_NAME);
-      req.onsuccess = ()=>resolve(req.result);
+      req.onsuccess = ()=>resolve(irDbComFechoAutomatico(req.result));
       req.onerror = ()=>reject(req.error);
     });
   });
@@ -123,7 +129,7 @@ function irOpenDBNaVersao(versao){
         for(const idx of indicesMortos[nome]) if(st.indexNames.contains(idx)) st.deleteIndex(idx);
       }
     };
-    req.onsuccess = ()=>resolve(req.result);
+    req.onsuccess = ()=>resolve(irDbComFechoAutomatico(req.result));
     req.onerror = ()=>reject(req.error);
   });
 }
