@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v9';
+const IR_APP_VERSION = 'v10';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -540,7 +540,7 @@ function irTransTrocarFoto(item){
 }
 function irTransFotoHtml(item){
   const u = irTransFotoGet(item);
-  if(u) return `<img class="rp-celtip-foto" data-trans-foto="${irEsc(item)}" loading="lazy" referrerpolicy="no-referrer" alt=""
+  if(u) return `<img class="rp-celtip-foto rp-celtip-zoom" data-trans-foto="${irEsc(item)}" loading="lazy" referrerpolicy="no-referrer" alt="" title="Clique para ampliar" onclick="irTransFotoZoom(this)"
     src="${irEsc(IR_TRANS_FOTO_SITE+u)}" onerror="this.outerHTML='<span class=&quot;rp-celtip-foto rp-celtip-semfoto&quot; data-trans-foto=&quot;'+this.dataset.transFoto+'&quot;>▣</span>'">`;
   return `<span class="rp-celtip-foto rp-celtip-semfoto" data-trans-foto="${irEsc(item)}">▣</span>`;
 }
@@ -585,28 +585,41 @@ function irTransCelAbrir(idx){
 function irTransCelExportar(){
   const d = IR._transDrawerAtual; if(!d) return;
   const L = irTransCelLinhas(d), cor = IR_TRANS_SETOR_COR[d.setor] || '#001A72';
-  const foto = i=>{ const u = irTransFotoGet(i); return u ? `<img src="${irEsc(IR_TRANS_FOTO_SITE+u)}" width="28" height="28" style="object-fit:contain">` : ''; };
+  const foto = i=>{ const u = irTransFotoGet(i); return u ? `<img class="f" src="${irEsc(IR_TRANS_FOTO_SITE+u)}" width="28" height="28" title="Clique para ampliar">` : ''; };
   const tot = L.reduce((t,x)=>({q:t.q+x.qtd, v:t.v+x.valor, d:t.d+x.dup}),{q:0,v:0,d:0});
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${irEsc(d.local)} ${irEsc(d.faixa)}</title>
 <style>body{font:12px Arial,sans-serif;color:#1D1F2A;margin:20px}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
 table{border-collapse:collapse;width:100%}th{background:${cor};color:#fff;text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase}
-td{padding:3px 8px;border-bottom:1px solid #E4E7EE}.n{text-align:right;white-space:nowrap}.dup{color:#C83812;font-weight:700}tfoot td{font-weight:700;border-top:2px solid ${cor}}</style></head><body>
+td{padding:3px 8px;border-bottom:1px solid #E4E7EE}.n{text-align:right;white-space:nowrap}.dup{color:#C83812;font-weight:700}tfoot td{font-weight:700;border-top:2px solid ${cor}}img.f{object-fit:contain;cursor:zoom-in}#z{display:none;position:fixed;inset:0;background:rgba(15,21,48,.75);z-index:9;align-items:center;justify-content:center;cursor:zoom-out}#z.on{display:flex}#z div{background:#fff;border-radius:12px;padding:14px;max-width:min(560px,92vw);text-align:center}#z img{max-width:100%;max-height:70vh;object-fit:contain}#z span{display:block;margin-top:8px;font-size:12px}</style></head><body>
 <h1>${irEsc(d.local)} — ${irEsc(irTransNome(d.local))} · ${irEsc(IR_TRANS_SETOR_NOME[d.setor]||'')}</h1>
 <p>Parado há ${irEsc(d.faixa)} · ${L.length} itens · gerado em ${new Date().toLocaleString('pt-BR')}</p>
 <table><thead><tr><th></th><th>Item</th><th>EAN</th><th>Descrição</th><th class="n">Peças</th><th class="n">Valor</th><th class="n">Prov. dupl.</th><th class="n">Parado</th></tr></thead><tbody>
 ${L.map(x=>`<tr><td>${foto(x.item)}</td><td>${irEsc(x.item)}</td><td>${irEsc(x.ean)}</td><td>${irEsc(x.nome)}</td><td class="n">${irFmtInt(x.qtd)}</td><td class="n">${irFmtMoney(x.valor)}</td><td class="n ${x.dup>0?'dup':''}">${x.dup>0?irFmtMoney(x.dup):'—'}</td><td class="n">${irFmtInt(x.dias)} d</td></tr>`).join('')}
-</tbody><tfoot><tr><td colspan="4">Total</td><td class="n">${irFmtInt(tot.q)}</td><td class="n">${irFmtMoney(tot.v)}</td><td class="n dup">${tot.d>0?irFmtMoney(tot.d):'—'}</td><td></td></tr></tfoot></table></body></html>`;
+</tbody><tfoot><tr><td colspan="4">Total</td><td class="n">${irFmtInt(tot.q)}</td><td class="n">${irFmtMoney(tot.v)}</td><td class="n dup">${tot.d>0?irFmtMoney(tot.d):'—'}</td><td></td></tr></tfoot></table><div id="z"></div><script>var z=document.getElementById('z');document.addEventListener('click',function(e){var t=e.target;if(t.className==='f'){var tr=t.closest('tr'),n=tr&&tr.cells[3]?tr.cells[3].textContent:'';z.innerHTML='<div><img src="'+t.src+'"><span></span></div>';z.querySelector('span').textContent=n;z.className='on'}else z.className=''});document.addEventListener('keydown',function(e){if(e.key==='Escape')z.className=''});<\/script></body></html>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
   a.download = ('transitorio-'+d.local+'-'+d.faixa).replace(/[^\w.-]+/g,'_')+'.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
+// Foto ampliada por cima da tela lateral: clique no fundo, na foto ou Esc fecha.
+function irTransFotoZoom(img){
+  let z = document.getElementById('transZoom');
+  if(!z){ z = document.createElement('div'); z.id = 'transZoom'; z.className = 'td-zoom'; z.onclick = irTransFotoZoomFechar; document.body.appendChild(z); }
+  const nome = img.closest('tr') ? (img.closest('tr').querySelector('.td-nome')||{}).textContent||'' : '';
+  z.innerHTML = '<div><img src="'+irEsc(img.src)+'" alt=""><span>'+irEsc(nome)+'</span></div>';
+  z.classList.add('on');
+}
+function irTransFotoZoomFechar(){ const z = document.getElementById('transZoom'); if(z){ z.classList.remove('on'); z.innerHTML = ''; } }
 function irTransCelFechar(){
   const el = document.getElementById('transDrawer');
   if(el){ el.classList.remove('on'); el.innerHTML = ''; }
 }
-document.addEventListener('keydown', ev=>{ if(ev.key==='Escape') irTransCelFechar(); });
+document.addEventListener('keydown', ev=>{
+  if(ev.key!=='Escape') return;
+  const z = document.getElementById('transZoom');
+  if(z && z.classList.contains('on')) irTransFotoZoomFechar(); else irTransCelFechar();
+});
 /* Barrinhas de valor acumulado por idade, acima de cada tabela. A pergunta é
    "quanto dinheiro está represado em cada faixa" — e a resposta em barra se lê
    antes da tabela, que é onde estão os detalhes. */
