@@ -205,18 +205,18 @@ function irCaBaseAviso(d){
   if(typeof IR_PASTA_SUPORTA!=='undefined' && IR_PASTA_SUPORTA && IR.pastaHandle){
     if(IR.pastaPerm && IR.pastaPerm!=='granted') acao = `<button type="button" class="ca-base-bt" onclick="irPastaReautorizar()">Liberar pasta e atualizar</button>`;
     else if(typeof irPastaNovo==='function' && irPastaNovo('410')) acao = `<button type="button" class="ca-base-bt" onclick="irPastaAtualizar()">Atualizar 410 da pasta</button>`;
-    else if(atrasada) acao = `<span class="ca-base-obs">o arquivo da pasta também vai só até essa data</span>`;
   }
+  if(!acao && window.LDM_ALMOX && !window.LDM_SOMENTE_LEITURA) acao = `<button type="button" class="ca-base-bt" ${IR.almoxRodando?'disabled':''} onclick="irAutoAlmox(true)">${IR.almoxRodando?'Buscando…':'⟳ Almoxarifado'}</button>`;
   return ult ? `<span class="ca-base-row"><span class="ca-base ${atrasada?'atrasada':''}">Base até ${ult.slice(8,10)}/${ult.slice(5,7)}</span>${acao}</span>` : '';
 }
 
 /* ---------- tela ---------- */
 function irRenderCentralAjustes(){
   const anos = IR.net410Anos||[];
-  if(!anos.length) return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">Importe a QRY410 na aba <a href="#" onclick="irSwitchTab('importacao');return false;">Importação</a>.</p></div>`;
+  if(!anos.length) return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">${IR.almoxRodando || IR.net410Processing ? 'Buscando a QRY410 no Almoxarifado…' : 'A QRY410 ainda não chegou do Almoxarifado da Oficina.'}</p>${window.LDM_SOMENTE_LEITURA ? '' : `<div class="form-actions" style="justify-content:flex-start"><button type="button" class="btn btn-primary" ${IR.almoxRodando?'disabled':''} onclick="irAutoAlmox(true)">⟳ Buscar no Almoxarifado</button></div>`}</div>`;
   const d = IR.net410Data;
   if(!d) return `<div class="panel"><p class="field-hint">Carregando...</p></div>`;
-  if(!(d.linhasLogica||[]).length) return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">Reimporte a QRY410 na aba <a href="#" onclick="irSwitchTab('importacao');return false;">Importação</a>.</p></div>`;
+  if(!(d.linhasLogica||[]).length) return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">${IR.almoxRodando || IR.net410Processing ? 'Buscando a QRY410 no Almoxarifado…' : 'A QRY410 ainda não chegou do Almoxarifado da Oficina.'}</p>${window.LDM_SOMENTE_LEITURA ? '' : `<div class="form-actions" style="justify-content:flex-start"><button type="button" class="btn btn-primary" ${IR.almoxRodando?'disabled':''} onclick="irAutoAlmox(true)">⟳ Buscar no Almoxarifado</button></div>`}</div>`;
   const S = IR.caS, qtd = irCaQtd();
   const todas = irCaLinhasAno(d);
   const meses = Array.from(new Set(irCaLinhasAno(d).map(l=>l.mes))).filter(Boolean).sort();
