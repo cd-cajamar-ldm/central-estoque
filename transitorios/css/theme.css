@@ -1130,7 +1130,7 @@ input, select, textarea{ width:100%; border:1px solid var(--line); border-radius
    paleta é sempre clara (igual ao boletim), então força branco por baixo da
    grade, senão as linhas sem fundo próprio mostravam o escuro por trás. */
 .rp-setor .table-wrap{ background:#fff; border-color:#EEF0F4; }
-table.rp-setor-table{ width:100%; border-collapse:collapse; font-size:11.5px; }
+table.rp-setor-table{ width:100%; border-collapse:collapse; font-size:13.5px; line-height:1.15; }
 /* Cabeçalho sempre no laranja padrão da marca — não mais na cor do setor, que
    ficava inconsistente (cada setor com um cabeçalho de cor diferente). */
 table.rp-setor-table thead tr:first-child th{ background:var(--setor-cor,#FE5000); color:#fff; text-align:left; padding:5px 6px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
@@ -1139,17 +1139,17 @@ table.rp-setor-table thead tr:last-child th{ text-align:center; padding:4px 3px;
 table.rp-setor-table th.ok{ background:#1F8A52; }
 table.rp-setor-table th.atraso{ background:#C83812; }
 /* Linhas mais compactas — menos espaço vertical, mais endereços cabem sem rolar. */
-table.rp-setor-table td{ padding:4px 6px; border-bottom:1px solid #EEF0F4; }
+table.rp-setor-table td{ padding:2px 6px; border-bottom:1px solid #EEF0F4; }
 table.rp-setor-table tbody tr:nth-child(even){ background:#FAFBFC; }
 table.rp-setor-table td.cod{ font-weight:800; white-space:nowrap; }
-table.rp-setor-table td.desc{ color:#6B7280; white-space:nowrap; }
+table.rp-setor-table td.desc{ color:#6B7280; white-space:nowrap; font-size:12px; }
 table.rp-setor-table td.num{ text-align:center; font-variant-numeric:tabular-nums; }
 table.rp-setor-table td.num.atraso{ color:#C83812; font-weight:800; }
 table.rp-setor-table td.valor{ text-align:right; font-weight:700; white-space:nowrap; }
 /* Peças em cima (negrito), valor em baixo (menor, discreto) — modelo aprovado
    pra tirar a dúvida de "isso é peça ou é dinheiro" nas células do dia. */
-table.rp-setor-table td.num .rp-cel-valor{ display:block; font-size:9px; font-weight:500; color:#8A6A55; line-height:1.3; }
-table.rp-setor-table tfoot td{ padding:5px 6px; font-weight:800; background:#F4F5F7; font-variant-numeric:tabular-nums; }
+table.rp-setor-table td.num .rp-cel-valor{ display:block; font-size:9.5px; font-weight:500; color:#8A6A55; line-height:1.1; }
+table.rp-setor-table tfoot td{ padding:3px 6px; font-weight:800; background:#F4F5F7; font-variant-numeric:tabular-nums; }
 table.rp-setor-table tfoot td .rp-cel-valor{ font-weight:700; color:#6B7280; }
 table.rp-setor-table tfoot td.valor{ text-align:right; }
 /* Célula com detalhe por item no hover — só na tela, não no e-mail estático. */
