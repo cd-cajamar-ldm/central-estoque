@@ -876,9 +876,11 @@ function vPainel(){
       '<div class="panel">'+h3('Itens com mais unidades sem RG')+hbars(top,{cor:'linear-gradient(90deg,#FE5000,#FFB347)'})+'</div>'+
       '<div class="panel">'+h3('Estoque por restrição')+hbars(rs)+'</div>'+
     '</div>'+
-    '<div class="rgx-rel"><button type="button" data-act="painel-html" title="Baixa o dashboard completo, com os dados congelados, para o gestor abrir e mexer">⤓ Painel interativo (HTML)</button></div>'+
+    '<div class="rgx-rel"><button type="button" data-act="painel-html" title="Gera um arquivo HTML com todos os indicadores do app, para enviar ao gestor">⤓ Divulgar Resultados</button></div>'+
   '</div>';
 }
+
+/* ---------- Relatório em HTML (arquivo único, pronto para enviar por e-mail) ---------- */
 
 /* ---------- tabelas (Estoque × RG e Consulta) ---------- */
 function tagClassif(c){
@@ -1468,6 +1470,7 @@ function blocoOciosidade(){
 }
 
 
+
 /* ---------- Painel interativo (HTML): o próprio dashboard, com os dados congelados, para enviar ao gestor ---------- */
 function bufB64(buf){ var b=new Uint8Array(buf), t='', n=0x8000; for(var i=0;i<b.length;i+=n) t+=String.fromCharCode.apply(null,b.subarray(i,i+n)); return btoa(t); }
 function comprime(texto){
@@ -1515,9 +1518,7 @@ function painelHtml(){
     imgs.forEach(function(im){ seq=seq.then(function(){ return urlDataUri(new URL(im.getAttribute('src'),raiz).href).then(function(d){ if(d) im.setAttribute('src',d); }); }); });
     return seq.then(function(){ return Promise.all([ embuteImagensCss(r[1],raiz+'css/'), embuteImagensCss(r[2],raiz+'css/') ]); }).then(function(css){
       var extra='.sidebar, .sidebar-backdrop, .mobile-menu-btn, .rgx-rel, [data-act^="exporta"], [data-act$="xlsx"], .zoom-ctrl{ display:none !important; }'+
-        '.snap-tabs{ display:inline-flex; gap:4px; background:var(--surface2,#EEF0F6); border:1px solid var(--line,#E3E6F0); border-radius:999px; padding:3px; margin-left:auto; margin-right:12px; }'+
-        '.snap-tab{ border:0; background:none; padding:6px 16px; border-radius:999px; font:700 12.5px Inter,Segoe UI,Arial,sans-serif; color:var(--ink-soft,#6B7280); cursor:pointer; }'+
-        '.snap-tab:hover{ color:#FE5000; } .snap-tab.active{ background:#001A72; color:#fff; }';
+        '.snap-sec{ padding-top:20px; margin-bottom:30px; } .snap-tit{ margin:0 0 14px; } .snap-tit h2{ margin:0; font:800 22px Poppins,Inter,sans-serif; color:var(--ink,#14183A); letter-spacing:-.01em; }';
       var b64=r[6] ? bufB64(r[6]) : null;
       var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/<\//g,'<\\/')+'</script>';
       var codigo=(r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
@@ -1526,21 +1527,21 @@ function painelHtml(){
         "window.RG_SNAPSHOT=JSON.parse(txt);window.LDM_SOMENTE_LEITURA=true;"+
         "var s=document.createElement('script');s.textContent=document.getElementById('codigo').textContent;document.body.appendChild(s);window.rgIniciar();"+
         "})().catch(function(e){document.getElementById('viewRoot').innerHTML='<p style=\"padding:30px;font:14px sans-serif\">Não foi possível abrir o painel ('+e.message+'). Use um navegador atualizado (Chrome, Edge ou Safari).</p>';});";
-      return '<!doctype html><html lang="pt-BR" class="somente-leitura"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RG Reversa · Painel '+dataBR(dados.em)+'</title>'+
+      return '<!doctype html><html lang="pt-BR" class="somente-leitura"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RG Reversa · Resultados '+dataBR(dados.em)+'</title>'+
         '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800&display=swap">'+
         '<style>'+css[0]+'\n'+css[1]+'\n'+extra+'</style></head><body>'+body.innerHTML+snap+'<script type="text/plain" id="codigo">'+codigo+'</script><script>'+loader+'</script></body></html>';
     });
   });
 }
 function baixaPainel(){
-  if(!S.est && !S.mov.length) return toast('Importe os relatórios antes de gerar o painel.', true);
-  S.ocupado='Montando o painel interativo… leva alguns segundos.'; render();
+  if(!S.est && !S.mov.length) return toast('Importe os relatórios antes de divulgar os resultados.', true);
+  S.ocupado='Montando o arquivo de resultados… leva alguns segundos.'; render();
   painelHtml().then(function(html){
     var blob=new Blob([html],{type:'text/html;charset=utf-8'}), a=document.createElement('a'), d=new Date();
-    a.href=URL.createObjectURL(blob); a.download='RG_Reversa_Painel_'+d.getFullYear()+d2(d.getMonth()+1)+d2(d.getDate())+'.html';
+    a.href=URL.createObjectURL(blob); a.download='RG_Reversa_Resultados_'+d.getFullYear()+d2(d.getMonth()+1)+d2(d.getDate())+'.html';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); },3000);
-    S.ocupado=''; render(); toast('Painel baixado ('+(blob.size/1048576).toFixed(1).replace('.',',')+' MB). É só anexar no e-mail.');
-  }).catch(function(e){ S.ocupado=''; render(); toast('Não consegui montar o painel: '+((e&&e.message)||e), true); });
+    S.ocupado=''; render(); toast('Resultados baixados ('+(blob.size/1048576).toFixed(1).replace('.',',')+' MB). É só anexar no e-mail.');
+  }).catch(function(e){ S.ocupado=''; render(); toast('Não consegui montar os resultados: '+((e&&e.message)||e), true); });
 }
 function heroProd(barra,R){
   return '<div class="rv-hero rgx-hero-p"><div class="rv-hero-in"><div class="rv-marca"><img src="'+logoSrc()+'" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
@@ -1603,7 +1604,7 @@ function vProd(){
     '<div class="rgx-g rgx-g-d" style="margin-top:14px"><div class="panel">'+h3('Fila da triagem',null,'RGs criados que ainda estão em '+(R.triDesc||'triagem')+' · idade desde a criação do RG')+fila+'</div><div class="panel">'+h3('Do RG criado até armazenado',null,'Tempo entre criar o RG e armazená-lo · '+int(R.lead.length)+' RGs')+lead+'</div></div>'+
     '<div class="rgx-g rgx-g-d"><div class="panel">'+h3('Retrabalho',null,R.rtOrig.length?'Mais saem de: '+R.rtOrig.slice(0,4).map(function(x){ return x[0]+' ('+int(x[1])+')'; }).join(' · '):'')+retr+'</div><div class="panel">'+h3('Locais mais movimentados')+dest+'</div></div>'+
     '<div class="panel" style="margin-top:14px">'+h3('Conferência com o coletor',null,'Só conta bipagem anterior ao último movimento importado ('+dataHoraBR(R.ultima)+'). Importe a QRY0110 de novo para conferir as mais novas.')+conf+'</div>'+
-    '<div class="rgx-rel"><button type="button" data-act="painel-html" title="Baixa o dashboard completo, com os dados congelados, para o gestor abrir e mexer">⤓ Painel interativo (HTML)</button></div></div>';
+    '<div class="rgx-rel"><button type="button" data-act="painel-html" title="Gera um arquivo HTML com todos os indicadores do app, para enviar ao gestor">⤓ Divulgar Resultados</button></div>'+'</div>';
 }
 
 /* ---------- painel lateral do local ---------- */
@@ -1768,7 +1769,19 @@ function vImportacao(){
 
 /* ---------- navegação ---------- */
 var VIEWS={ painel:vPainel, estoque:vEstoque, rgs:vRgs, prod:vProd, movs:vMovs, importacao:vImportacao };
+/* Painel congelado (arquivo enviado ao gestor): TODAS as telas na mesma página, uma abaixo da outra, sem menu. */
+function renderTudo(){
+  $('tabTitle').textContent='Resultados'; $('tabSubtitle').textContent='Todos os indicadores do RG Reversa.';
+  var sc=document.querySelector('.page-scroll'), y=sc?sc.scrollTop:0, atual=S.tab;
+  var secoes=[['painel','',false],['prod','',false],['estoque','Estoque × RG',true],['rgs','Consulta de RGs',true]];
+  $('viewRoot').innerHTML=secoes.map(function(x){
+    S.tab=x[0]; var html=VIEWS[x[0]]();
+    return '<section class="snap-sec" id="sec-'+x[0]+'">'+(x[2]?'<div class="snap-tit"><h2>'+x[1]+'</h2></div>':'')+html+'</section>';
+  }).join('');
+  S.tab=atual; if(sc) sc.scrollTop=y; anima();
+}
 function render(){
+  if(window.RG_SNAPSHOT) return renderTudo();
   var t=TABS[S.tab]; $('tabTitle').textContent=t[0]; $('tabSubtitle').textContent=t[1];
   Array.prototype.forEach.call(document.querySelectorAll('.nav-item[data-tab],.snap-tab[data-tab]'),function(b){ b.classList.toggle('active', b.dataset.tab===S.tab); });
   var h=(S.ocupado && S.tab!=='importacao') ? '<div class="rv-aviso" style="margin-bottom:14px"><strong>Aguarde.</strong> '+esc(S.ocupado)+'</div>' : '';
@@ -1962,13 +1975,7 @@ window.rgIniciar=function(){
   if(window.RG_SNAPSHOT){
     var sn=window.RG_SNAPSHOT;
     S.rgs=sn.rgs||[]; S.est=sn.est||null; S.mult=sn.mult||null; S.preco=sn.preco||null; S.hist=sn.hist||[]; S.mov=sn.mov||[]; S.mistos=sn.mistos||[]; S.colMov=sn.colMov||[]; S.stamps={}; S.nuvem={ estado:'ok', msg:'' };
-    var lb='Painel de '+dataHoraBR(sn.em)+' · dados congelados', sv=$('sidebarVersao'), rp=$('appRodape'); if(sv) sv.textContent=lb; if(rp) rp.textContent=lb;
-    var tb=document.querySelector('.topbar'), tsw=$('themeSwitchBtn');
-    if(tb && !tb.querySelector('.snap-tabs')){
-      var w=document.createElement('div'); w.className='snap-tabs';
-      w.innerHTML='<button type="button" class="snap-tab" data-act="tab" data-tab="painel">Dashboard</button><button type="button" class="snap-tab" data-act="tab" data-tab="prod">Produtividade</button>';
-      tb.insertBefore(w, tsw||null);
-    }
+    var lb='Resultados de '+dataHoraBR(sn.em)+' · dados congelados', sv=$('sidebarVersao'), rp=$('appRodape'); if(sv) sv.textContent=lb; if(rp) rp.textContent=lb;
     S.tab='painel'; deriva(); S.anima=true; render(); return;
   }
   try { window.rgSupa.auth.getSession().then(function(r){ var u=r.data && r.data.session && r.data.session.user; S.user=u&&u.email ? u.email.split('@')[0] : ''; }); } catch(e){}
