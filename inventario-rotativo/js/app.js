@@ -300,6 +300,8 @@ async function irInit(){
   irPastaCarregar().catch(()=>{});
   // Almoxarifado da Oficina: QRY0390 / QRY0160 / QRY410 entram sozinhas (ver irAutoAlmox).
   setTimeout(()=>{ irAutoAlmox(false); setInterval(()=>irAutoAlmox(false), 15*60*1000); }, 4000);
+  // Chegou arquivo novo no Almoxarifado (em qualquer app da Oficina): processa na hora.
+  try{ if(window.LDM_ALMOX && LDM_ALMOX.aoAtualizar) LDM_ALMOX.aoAtualizar(()=>setTimeout(()=>irAutoAlmox(false), 1500)); }catch(e){}
 }
 /* ---------- Atualização automática pelo Almoxarifado da Oficina ----------
    O Almoxarifado guarda neste navegador a cópia mais nova de cada relatório da
@@ -1231,7 +1233,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v329';
+const IR_APP_VERSION = 'v330';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
