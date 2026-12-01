@@ -332,13 +332,18 @@ function irRenderCentralAjustes(){
       <div class="ca-seg">${seg('irCaSetTipo','todos',S.tipo,'Todos')}${seg('irCaSetTipo','perda',S.tipo,'Perdas')}${seg('irCaSetTipo','ganho',S.tipo,'Ganhos')}</div>
       <div class="ca-seg">${seg('irCaSetMet','v',S.met,'Valor R$')}${seg('irCaSetMet','q',S.met,'Quantidade')}</div>
     </div>`;
+  // Sem mês/dia escolhido, o período é o próprio ano: a coluna do período só
+  // repetiria "R$ ano". Some — a não ser que haja um recorte (motivo, rua...),
+  // quando ela vira "R$ filtro".
+  const semPeriodo = !S.meses.length && !S.dias.length, temRecorte = Object.keys(S.f).length>0;
+  const perOk = !semPeriodo || temRecorte, lblP = semPeriodo ? 'filtro' : lbl;
   const R$ = v=> (v<0?'−':(v>0?'+':''))+'R$ '+Math.round(Math.abs(v)).toLocaleString('pt-BR');
   const PC = v=> (v<0?'−':(v>0?'+':''))+Math.round(Math.abs(v)).toLocaleString('pt-BR');
-  const tab = ctl + `<div class="ca-tab"><table><thead><tr>${th('item','Item')}${th('nome','Descrição')}${th('doc','Doc')}${th('m','Motivo')}${th('vr','R$ '+lbl,'num')}${th('ar','R$ ano','num')}${th('vq','Pç '+lbl,'num')}${th('aq','Pç ano','num')}<th>Jan → Dez</th>${th('c','Situação')}</tr></thead><tbody>
+  const tab = ctl + `<div class="ca-tab"><table><thead><tr>${th('item','Item')}${th('nome','Descrição')}${th('doc','Doc')}${th('m','Motivo')}${perOk?th('vr','R$ '+lblP,'num'):''}${th('ar','R$ ano','num')}${perOk?th('vq','Pç '+lblP,'num'):''}${th('aq','Pç ano','num')}<th>Jan → Dez</th>${th('c','Situação')}</tr></thead><tbody>
     ${lista.map(x=>{ const m = mesItem.get(x.item)||{}; const mx = Math.max(1, ...Object.values(m).map(Math.abs));
       return `<tr onclick="irCaAbrirItem('${irEsc(x.item)}')"><td><span class="ca-cod">${irEsc(x.item)}</span></td><td class="ca-desc" title="${irEsc(x.nome)}">${irEsc(x.nome)}</td><td class="mono ca-doc" title="${x.ndoc>1?x.ndoc+' documentos':''}">${irEsc(x.doc||'—')}${x.ndoc>1?` <small>+${x.ndoc-1}</small>`:''}</td><td class="ca-sec" title="${irEsc(x.m)}"><b>${irEsc(String(x.m).split(' · ')[0])}</b></td>
-        <td class="num"><b style="color:${irCaCor(x.vr)}">${R$(x.vr)}</b></td><td class="num"><b style="color:${irCaCor(x.ar)}">${R$(x.ar)}</b></td>
-        <td class="num"><b style="color:${irCaCor(x.vq)}">${PC(x.vq)}</b></td><td class="num"><b style="color:${irCaCor(x.aq)}">${PC(x.aq)}</b></td>
+        ${perOk?`<td class="num"><b style="color:${irCaCor(x.vr)}">${R$(x.vr)}</b></td>`:''}<td class="num"><b style="color:${irCaCor(x.ar)}">${R$(x.ar)}</b></td>
+        ${perOk?`<td class="num"><b style="color:${irCaCor(x.vq)}">${PC(x.vq)}</b></td>`:''}<td class="num"><b style="color:${irCaCor(x.aq)}">${PC(x.aq)}</b></td>
         <td><div class="ca-hm">${meses.map(mm=>{ const v = m[mm]||0, t = Math.abs(v)/mx; return `<span title="${rotMes(mm)}: ${irCaR(v)}" style="${v?`background:${v<0?`rgba(254,80,0,${(.2+t*.8).toFixed(2)})`:`rgba(0,26,114,${(.2+t*.8).toFixed(2)})`}`:''};${S.meses.includes(mm)?'outline:2px solid var(--ink)':''}"></span>`; }).join('')}</div></td>
         <td><span class="ca-badge" style="--c:${IR_CA_CL[x.c][1]}">${IR_CA_CL[x.c][0]}</span></td></tr>`; }).join('')}
     </tbody></table></div>`;

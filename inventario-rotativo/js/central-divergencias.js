@@ -298,6 +298,11 @@ function irRenderCentralDivergencias(){
   const off = IR.cdObsOff;
   const escTab = off.size ? esc.filter(l=>!off.has(l.cod)) : esc;
   const o = S.ord;
+  // Sem mês/dia escolhido, o período é o próprio ano: a coluna do período só
+  // repetiria "R$ ano". Some — a não ser que haja um recorte (motivo, rua...),
+  // quando ela vira "R$ filtro".
+  const semPeriodo = !S.meses.length && !S.dias.length, temRecorte = Object.keys(S.f).length>0;
+  const perOk = !semPeriodo || temRecorte, lblP = semPeriodo ? 'filtro' : lbl;
   const R$ = v=> (v<0?'−':(v>0?'+':''))+'R$ '+Math.round(Math.abs(v)).toLocaleString('pt-BR');
   const PC = v=> (v<0?'−':(v>0?'+':''))+Math.round(Math.abs(v)).toLocaleString('pt-BR');
   const th = (c,t,cls)=>`<th class="${cls||''} ${o.c===c?'on':''}" onclick="irCdOrdenar('${c}')">${t}<i>${o.c===c?(o.d>0?'▲':'▼'):'↕'}</i></th>`;
@@ -323,11 +328,11 @@ function irRenderCentralDivergencias(){
   } else {
     const lst = ordena(montaItens(escTab).filter(filtraTipo), (x,c)=> c==='c' ? Object.keys(IR_CA_CL).indexOf(x.c) : x[c]);
     const mesItem = new Map(); base.forEach(l=>{ let m = mesItem.get(l.item); if(!m){ m = {}; mesItem.set(l.item, m); } m[l.mes] = (m[l.mes]||0)+irCdVal(l); });
-    tab = `<div class="ca-tab"><table><thead><tr>${th('item','Item')}${th('nome','Descrição')}${th('loc','Local')}${th('m','Obs')}${th('vr','R$ '+lbl,'num')}${th('ar','R$ ano','num')}${th('vq','Pç '+lbl,'num')}${th('aq','Pç ano','num')}<th>Jan → Dez</th>${th('c','Situação')}</tr></thead><tbody>
+    tab = `<div class="ca-tab"><table><thead><tr>${th('item','Item')}${th('nome','Descrição')}${th('loc','Local')}${th('m','Obs')}${perOk?th('vr','R$ '+lblP,'num'):''}${th('ar','R$ ano','num')}${perOk?th('vq','Pç '+lblP,'num'):''}${th('aq','Pç ano','num')}<th>Jan → Dez</th>${th('c','Situação')}</tr></thead><tbody>
       ${lst.map(x=>{ const m = mesItem.get(x.item)||{}; const mx = Math.max(1, ...Object.values(m).map(Math.abs));
         return `<tr onclick="irCdAbrirItem('${irEsc(x.item)}')"><td><span class="ca-cod">${irEsc(x.item)}</span></td><td class="ca-desc" title="${irEsc(x.nome)}">${irEsc(x.nome)}</td><td class="mono ca-doc" title="${irEsc(irDescLocal(x.loc)||'')}${x.nloc>1?' · '+x.nloc+' locais':''}">${irEsc(x.loc||'—')}${x.nloc>1?` <small>+${x.nloc-1}</small>`:''}</td><td class="ca-sec"><b>${irEsc(x.m)}</b></td>
-          <td class="num"><b style="color:${irCaCor(x.vr)}">${R$(x.vr)}</b></td><td class="num"><b style="color:${irCaCor(x.ar)}">${R$(x.ar)}</b></td>
-          <td class="num"><b style="color:${irCaCor(x.vq)}">${PC(x.vq)}</b></td><td class="num"><b style="color:${irCaCor(x.aq)}">${PC(x.aq)}</b></td>
+          ${perOk?`<td class="num"><b style="color:${irCaCor(x.vr)}">${R$(x.vr)}</b></td>`:''}<td class="num"><b style="color:${irCaCor(x.ar)}">${R$(x.ar)}</b></td>
+          ${perOk?`<td class="num"><b style="color:${irCaCor(x.vq)}">${PC(x.vq)}</b></td>`:''}<td class="num"><b style="color:${irCaCor(x.aq)}">${PC(x.aq)}</b></td>
           <td><div class="ca-hm">${meses.map(mm=>{ const v = m[mm]||0, t = Math.abs(v)/mx; return `<span title="${rotMes(mm)}: ${irCdR(v)}" style="${v?`background:${v<0?`rgba(254,80,0,${(.2+t*.8).toFixed(2)})`:`rgba(0,26,114,${(.2+t*.8).toFixed(2)})`}`:''};${S.meses.includes(mm)?'outline:2px solid var(--ink)':''}"></span>`; }).join('')}</div></td>
           <td><span class="ca-badge" style="--c:${IR_CA_CL[x.c][1]}">${IR_CA_CL[x.c][0]}</span></td></tr>`; }).join('')}
       </tbody></table></div>`;
