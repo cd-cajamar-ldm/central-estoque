@@ -1076,10 +1076,13 @@ function irRenderTransitorios(){
   return `
     <div class="ofe-head" style="margin-bottom:4px;">
       <h3 style="margin:0;">Transitórios</h3>
-      <button class="btn btn-primary" onclick="irBaixarBoletimTransitorios()">✉️ Reportar por e-mail</button>
     </div>
-    ${irRenderTransEmailForm()}
     ${irTransBoletimHtml('rp-tela')}
+    ${irRenderTransEmailForm()}
+    <div class="trans-rel-rodape">
+      <button type="button" class="btn-link" onclick="irTransToggleDestinatarios()" title="Quem recebe o e-mail">destinatários</button>
+      <button type="button" class="btn-link" onclick="irBaixarBoletimTransitorios()">✉ Reportar por e-mail</button>
+    </div>
   `;
 }
 /* Uma tabela por setor, no formato do relatório de pendência: uma linha por
@@ -1312,11 +1315,7 @@ function irTransCorpoEmail(){
 }
 function irRenderTransEmailForm(){
   const c = irTransEmailCfg();
-  if(!IR.transEmailAberto){
-    const quem = c.para ? c.para.split(/[,;]/).filter(Boolean).length + ' destinatário(s)' : 'nenhum destinatário';
-    return `<p class="field-hint trans-dest"><strong>${irEsc(quem)}</strong>
-      <button class="btn-link" onclick="irTransToggleDestinatarios()">${c.para?'alterar':'definir'}</button></p>`;
-  }
+  if(!IR.transEmailAberto) return '';
   return `<div class="trans-dest-form">
     <div><label>Para</label><input type="text" value="${irEsc(c.para)}" placeholder="fulano@lojadomecanico.com.br; ciclano@..."
       onchange="irTransSetEmail('para', this.value)"></div>
