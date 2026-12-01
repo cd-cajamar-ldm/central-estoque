@@ -541,3 +541,20 @@ button.rv-tile-btn:hover{ background:var(--surface2); }
 .rgx-gear-box label{ display:flex; flex-direction:column; gap:4px; font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); }
 .rgx-gear-box select{ border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:9px; padding:6px 8px; font:600 12.5px 'Inter',sans-serif; text-transform:none; letter-spacing:0; width:100%; }
 .rv-hero.rgx-hero-p{ overflow:visible; z-index:auto; }
+
+/* Ritmo diário: o gráfico ocupa toda a altura e a largura do quadro */
+.rgx-g-c > .panel{ display:flex; flex-direction:column; }
+.rgx-g-c > .panel > .dx-panel-h{ flex:none; }
+.rgx-dias{ flex:1; height:auto; min-height:210px; justify-content:space-evenly; }
+.rgx-dia{ max-width:96px; }
+
+/* Classificação das peças: rosca grande no topo e legenda em linhas; os dois quadros da linha acompanham a altura */
+.rgx-g-b > .panel{ display:flex; flex-direction:column; }
+.rgx-g-b > .panel > .dx-panel-h{ flex:none; }
+.rgx-g-b .rgx-tree{ flex:1; aspect-ratio:auto; min-height:300px; }
+.rgx-g-b > .panel > .rgx-rosca{ flex:1; justify-content:center; }
+.rgx-rosca{ flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:14px; }
+.rgx-rosca svg{ width:min(250px,100%); height:auto; aspect-ratio:1; margin:0 auto; }
+.rgx-rosca-leg{ min-width:0; width:100%; flex:none; }
+.rgx-leg-l{ grid-template-columns:11px 1fr auto auto auto; }
+.rgx-leg-l small{ grid-column:auto; text-align:right; min-width:92px; font-variant-numeric:tabular-nums; }

@@ -731,7 +731,7 @@ function mapaLocais(){
     return '<div class="rgx-zona"><div class="rgx-zona-h"><b>'+esc(z.nome)+'</b><span>'+int(z.l.length)+' locais · '+int(z.saldo)+' un</span></div><div class="rgx-cels">'+z.l.map(function(l){
       /* intensidade = quanto saldo o local guarda (escala de raiz para não sumir os pequenos) */
       var op=(0.5+0.5*Math.pow(l.saldo/maxS,0.3)).toFixed(2);
-      return '<button type="button" class="rgx-cel '+l.st+'" style="opacity:'+op+'" data-act="local" data-l="'+esc(l.local)+'"'+tip(l.localDesc,int(l.saldo)+' un · '+int(l.rgs)+' RGs',l.st==='rg'?'100% RG':l.st==='misto'?'Misto · '+pct(l.comRg,l.saldo)+' com RG':'Sem RG')+'></button>';
+      return '<button type="button" class="rgx-cel '+l.st+'" style="opacity:'+op+'" data-act="local" data-l="'+esc(l.local)+'"'+tip(l.localDesc,'Nº do local: '+l.local,int(l.saldo)+' un · '+int(l.rgs)+' RGs',l.st==='rg'?'100% RG':l.st==='misto'?'Misto · '+pct(l.comRg,l.saldo)+' com RG':'Sem RG')+'></button>';
     }).join('')+'</div></div>';
   }).join('')+'</div>';
 }
@@ -739,8 +739,9 @@ function mapaLocais(){
 function ritmoDiario(){
   var D=S.D, dd=D.dias.slice(-30); if(!dd.length) return '<div class="rgx-ok">Sem RGs</div>';
   var max=Math.max.apply(null,dd.map(function(x){ return x[1]; }))||1, med=D.ritmo;
-  return '<div class="rgx-dias"><div class="rgx-dias-med" style="bottom:calc(22px + '+(med/max*100).toFixed(1)+'% * .78)"><span>média '+int(med)+'</span></div>'+dd.map(function(x){
-    return '<div class="rgx-dia"'+tip(dataBR(x[0]),int(x[1])+' RGs')+'><b>'+int(x[1])+'</b><i style="height:'+(x[1]/max*78).toFixed(1)+'%"></i><span>'+dataBR(x[0]).slice(0,5)+'</span></div>';
+  var passo=dd.length>24?3:dd.length>12?2:1, resto=(dd.length-1)%passo;
+  return '<div class="rgx-dias"><div class="rgx-dias-med" style="bottom:calc(22px + '+(med/max*100).toFixed(1)+'% * .78)"></div>'+dd.map(function(x,k){
+    return '<div class="rgx-dia"'+tip(dataBR(x[0]),int(x[1])+' RGs')+'><b>'+int(x[1])+'</b><i style="height:'+(x[1]/max*78).toFixed(1)+'%"></i><span>'+(k%passo===resto?dataBR(x[0]).slice(0,5):'')+'</span></div>';
   }).join('')+'</div>';
 }
 /* Operadores: quando a QRY0100 não traz quem criou o RG, mostra quem MOVEU os RGs (QRY0110); sem nenhum dos dois, avisa. */
@@ -864,7 +865,7 @@ function vPainel(){
     '</div>'+
     '<div class="rgx-g rgx-g-c">'+
       '<div class="panel">'+h3('Idade do estoque sem RG')+regua()+'</div>'+
-      '<div class="panel">'+h3('Ritmo diário')+ritmoDiario()+'</div>'+
+      '<div class="panel">'+h3('Ritmo diário','<div class="cmp-legend"><span><span class="dx-meta-leg" style="border-color:var(--rv-blue)"></span>média '+int(D.ritmo)+'/dia</span></div>')+ritmoDiario()+'</div>'+
       '<div class="panel">'+h3('Operadores')+ranking()+'</div>'+
     '</div>'+
     '<div class="rgx-g rgx-g-d">'+
@@ -1882,19 +1883,30 @@ function inicia(){
     if(t.dataset && t.dataset.act==='escolher' && (ev.key==='Enter' || ev.key===' ')){ ev.preventDefault(); $('fileInput').click(); }
   });
   /* Tooltip: qualquer elemento com data-tip. */
-  var tip=$('tip');
+  var tip=$('tip'), tipEl=null;
+  /* O balão abre AO LADO (nunca embaixo do cursor): para quadradinhos pequenos (mapa de locais) fica ao lado do próprio quadradinho; nos demais, ao lado do cursor. */
+  function posTip(ev){
+    var w=tip.offsetWidth, h=tip.offsetHeight, x, y, r=tipEl && tipEl.getBoundingClientRect ? tipEl.getBoundingClientRect() : null;
+    if(r && r.width<=44 && r.height<=44){
+      x=r.right+12; y=r.top-4;
+      if(x+w>innerWidth-8) x=r.left-w-12;
+    } else {
+      x=ev.clientX+18; y=ev.clientY-h/2;
+      if(x+w>innerWidth-8) x=ev.clientX-w-18;
+    }
+    y=Math.max(6,Math.min(y,innerHeight-h-6));
+    tip.style.left=Math.max(6,x)+'px'; tip.style.top=y+'px';
+  }
   document.addEventListener('mouseover', function(ev){
     var el=ev.target.closest && ev.target.closest('[data-tip]');
-    if(!el){ tip.hidden=true; return; }
+    if(!el){ tip.hidden=true; tipEl=null; return; }
     var linhas=String(el.dataset.tip).split('\n');
     tip.innerHTML='<b>'+esc(linhas[0])+'</b>'+linhas.slice(1).map(function(l){ return '<br>'+esc(l); }).join('');
-    tip.hidden=false;
+    tipEl=el; tip.hidden=false; posTip(ev);
   });
   document.addEventListener('mousemove', function(ev){
     if(tip.hidden) return;
-    var x=ev.clientX+14, y=ev.clientY+16, w=tip.offsetWidth, h=tip.offsetHeight;
-    if(x+w>innerWidth-8) x=ev.clientX-w-14; if(y+h>innerHeight-8) y=ev.clientY-h-14;
-    tip.style.left=Math.max(6,x)+'px'; tip.style.top=Math.max(6,y)+'px';
+    posTip(ev);
   });
   document.addEventListener('mouseleave', function(){ tip.hidden=true; });
   /* Arrastar e soltar em qualquer lugar da tela. */
