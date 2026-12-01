@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v14';
+const IR_APP_VERSION = 'v15';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -255,15 +255,56 @@ const IR_TRANS_SETOR_NOME = {
 // Só pro boletim (barra de cor ao lado do nome do setor) — a tela usa o azul/
 // laranja de marca pra tudo, mas o boletim precisa diferenciar setor por cor
 // pra quem olha rápido na imagem achar o bloco certo.
-// Pictograma de fundo de cada setor (traço branco, 24x24) — vira a "foto" do
-// cabeçalho do setor, ao lado da foto do corredor tingida na cor do setor.
-const IR_TRANS_SETOR_ICONE = {
-  'C.E':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 14l2.5 2.5 4.5-5.5"/>',
-  INB:'<path d="M12 3v9m-4-4l4 4 4-4M4 16v4h16v-4"/><path d="M3 21h18"/>',
-  OUT:'<path d="M12 15V6m-4 4l4-4 4 4M4 16v4h16v-4"/><path d="M3 21h18"/>',
-  TRP:'<path d="M1 6h13v10H1zM14 9h4l3 3v4h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
-  REV:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
-  TSF:'<path d="M3 8h15m-4-4l4 4-4 4M21 16H6m4-4l-4 4 4 4"/>'
+// Arte de fundo de cada setor: cena em traço (viewBox 520x140) desenhada por peças
+// — caixa, palete, caminhão, doca, estante — pra o cabeçalho "contar" o que o setor
+// faz. Traço branco, bem leve, por cima da foto do corredor tingida na cor do setor.
+const IR_ARTE = {
+  caixa:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2"/><path d="M${x} ${y+h*.32}h${w}M${x+w/2} ${y}v${h*.32}"/>`,
+  palete:(x,y,w)=>`<path d="M${x} ${y}h${w}v6h-${w}zM${x+5} ${y+6}v7M${x+w/2} ${y+6}v7M${x+w-5} ${y+6}v7"/>`,
+  seta:(x1,x2,y)=>{ const d = x2>x1?-1:1; return `<path d="M${x1} ${y}H${x2}M${x2+d*12} ${y-8}L${x2} ${y}L${x2+d*12} ${y+8}"/>`; },
+  roda:(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/><circle cx="${x}" cy="${y}" r="${r*.35}"/>`,
+  caminhao:(x,y)=>`<rect x="${x}" y="${y}" width="150" height="62" rx="3"/><path d="M${x+150} ${y+16}h34l24 26v20h-58z"/><path d="M${x+158} ${y+24}h20l12 16h-32z"/>`
+    +`<path d="M${x+10} ${y+22}h110M${x+10} ${y+40}h110"/>`+IR_ARTE_RODAS(x,y),
+};
+function IR_ARTE_RODAS(x,y){ return IR_ARTE.roda(x+34,y+66,11)+IR_ARTE.roda(x+78,y+66,11)+IR_ARTE.roda(x+180,y+66,11); }
+function irArteDoca(dir){
+  const A = IR_ARTE;
+  return `<path d="M0 122H520"/>`
+    // doca (prédio com porta de rolo)
+    +`<rect x="14" y="36" width="116" height="86"/><rect x="40" y="60" width="64" height="62"/><path d="M40 76H104M40 92H104M40 108H104"/>`
+    // palete com caixas
+    +A.palete(172,110,76)+A.caixa(178,84,30,26)+A.caixa(212,84,30,26)+A.caixa(194,58,32,26)
+    // carreta aberta
+    +`<rect x="292" y="60" width="130" height="62"/><path d="M422 78h32l24 26v18h-56z"/>`
+    +A.caixa(300,96,30,26)+A.caixa(334,96,30,26)+A.caixa(366,96,30,26)+A.caixa(316,70,32,26)
+    +A.roda(330,126,10)+A.roda(372,126,10)+A.roda(462,126,10)
+    +(dir==='in' ? A.seta(280,150,28) : A.seta(150,280,28));
+}
+const IR_TRANS_SETOR_ARTE = {
+  INB: irArteDoca('in'),
+  OUT: irArteDoca('out'),
+  TRP: `<path d="M0 122H520"/>`
+    +`<rect x="120" y="34" width="210" height="88" rx="3"/><path d="M120 60H330M120 86H330"/><path d="M330 56h56l38 40v26h-94z"/><path d="M342 66h34l20 26h-54z"/>`
+    +IR_ARTE.roda(170,124,13)+IR_ARTE.roda(226,124,13)+IR_ARTE.roda(386,124,13)
+    +`<path d="M20 136H100M130 136H210" stroke-dasharray="8 8"/><path d="M60 96a14 14 0 1 1 .1 0zM60 96v14"/><circle cx="60" cy="82" r="4"/>`
+    +`<path d="M470 28v70M470 28h28l-8 10 8 10h-28"/>`,
+  REV: `<path d="M0 122H520"/>`+IR_ARTE.palete(210,104,92)
+    +IR_ARTE.caixa(222,78,34,26)+IR_ARTE.caixa(262,78,34,26)+IR_ARTE.caixa(240,52,36,26)
+    +`<path d="M196 70A64 64 0 0 1 318 38"/><path d="M308 18l12 22-24 6"/><path d="M322 88A64 64 0 0 1 200 112"/><path d="M210 128l-12-22 24-6"/>`
+    +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56)
+    +IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56),
+  'C.E': `<path d="M0 122H520"/>`
+    +`<rect x="250" y="14" width="236" height="108"/><path d="M250 50H486M250 86H486M368 14V122"/>`
+    +IR_ARTE.caixa(258,24,34,26)+IR_ARTE.caixa(300,28,28,22)+IR_ARTE.caixa(376,22,38,28)+IR_ARTE.caixa(422,26,30,24)
+    +IR_ARTE.caixa(262,60,40,26)+IR_ARTE.caixa(312,62,38,24)+IR_ARTE.caixa(380,58,30,28)+IR_ARTE.caixa(432,60,40,26)
+    +IR_ARTE.caixa(266,96,36,26)+IR_ARTE.caixa(386,98,44,24)
+    +`<rect x="60" y="18" width="84" height="104" rx="7"/><path d="M84 18h36v12H84z"/><path d="M76 56l9 9 17-20M76 84h52M76 100h52"/>`
+    +`<path d="M176 60v44M182 60v44M188 60v44M196 60v44M202 60v44M208 60v44M216 60v44M222 60v44"/>`,
+  TSF: `<path d="M0 122H520"/>`
+    +`<path d="M14 122V58l56-32 56 32v64z"/><rect x="48" y="84" width="44" height="38"/><path d="M48 98H92M48 110H92"/>`
+    +`<path d="M394 122V58l56-32 56 32v64z"/><rect x="428" y="84" width="44" height="38"/><path d="M428 98H472M428 110H472"/>`
+    +IR_ARTE.seta(150,372,48)+IR_ARTE.seta(372,150,92)
+    +IR_ARTE.caixa(220,20,30,22)+IR_ARTE.caixa(290,100,30,22)
 };
 const IR_TRANS_SETOR_COR = {
   'C.E':'#001A72', INB:'#2E6F9E', OUT:'#B3261E',
@@ -1094,7 +1135,7 @@ function irTransPainelSetorReport(g, classe){
   // simples (sem fingir saber a idade do saldo).
   return `<div class="rp-setor" style="--setor-cor:${corSetor}">
     <div class="rp-setor-head">
-      <svg class="rp-setor-fundo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IR_TRANS_SETOR_ICONE[g.setor]||IR_TRANS_SETOR_ICONE['C.E']}</svg>
+      <svg class="rp-setor-fundo" viewBox="0 0 520 140" preserveAspectRatio="xMaxYMax meet" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IR_TRANS_SETOR_ARTE[g.setor]||''}</svg>
       <div class="rp-setor-tit"><span class="rp-setor-badge">Pendência de movimentação</span>
         <h2>${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</h2></div>
       <div class="rp-setor-kpis">
