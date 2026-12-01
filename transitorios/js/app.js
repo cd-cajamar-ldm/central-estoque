@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v7';
+const IR_APP_VERSION = 'v8';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -531,55 +531,38 @@ function irTransFotoHtml(item){
     src="${irEsc(IR_TRANS_FOTO_SITE+u)}" onerror="this.outerHTML='<span class=&quot;rp-celtip-foto rp-celtip-semfoto&quot; data-trans-foto=&quot;'+this.dataset.transFoto+'&quot;>▣</span>'">`;
   return `<span class="rp-celtip-foto rp-celtip-semfoto" data-trans-foto="${irEsc(item)}">▣</span>`;
 }
-// Painel flutuante com o detalhe de itens de uma célula — criado uma vez e
-// reaproveitado a cada hover, pra não inflar o HTML da tabela com um popup por célula.
-function irTransCelTip(ev, idx){
+// Tela lateral com o detalhe de itens de uma célula — abre ao clicar (ou Enter)
+// e fecha no ✕, no fundo escuro ou com Esc. Elemento único, reaproveitado.
+function irTransCelAbrir(idx){
   const d = (IR._transTip||[])[idx];
   if(!d || !d.itens || !d.itens.length) return;
-  let el = document.getElementById('transCelTip');
-  if(!el){
-    el = document.createElement('div'); el.id = 'transCelTip'; el.className = 'rp-celtip'; document.body.appendChild(el);
-    // O mouse pode entrar no painel (rolar a lista, ler): não some enquanto estiver sobre ele.
-    el.addEventListener('mouseenter', ()=>clearTimeout(IR._transTipTimer));
-    el.addEventListener('mouseleave', ()=>irTransCelTipOff());
-  }
-  clearTimeout(IR._transTipTimer);
-  const MOSTRAR = 60;
-  const itensMostrados = d.itens.slice(0, MOSTRAR);
-  irTransFotosPedir(itensMostrados.map(it=>it.item));
-  const linhas = itensMostrados.map(it=>{
+  let el = document.getElementById('transDrawer');
+  if(!el){ el = document.createElement('div'); el.id = 'transDrawer'; el.className = 'td-drw'; document.body.appendChild(el); }
+  const itens = d.itens.slice().sort((a,b)=>(b.valor||0)-(a.valor||0));
+  irTransFotosPedir(itens.slice(0, 150).map(it=>it.item));
+  const pecas = itens.reduce((t,it)=>t+(it.qtd||0),0), valor = itens.reduce((t,it)=>t+(it.valor||0),0);
+  const linhas = itens.map(it=>{
     const info = irItemInfo(it.item);
     const nome = (info && info.descricao) || '';
-    return `<tr><td>${irTransFotoHtml(it.item)}</td><td class="mono">${irEsc(it.item)}</td><td>${irEsc(nome)}</td>
+    return `<tr><td>${irTransFotoHtml(it.item)}</td><td class="mono">${irEsc(it.item)}</td><td class="td-nome">${irEsc(nome)}</td>
       <td class="num">${irFmtInt(it.qtd)}</td><td class="num">${irFmtMoney(it.valor)}</td>
       <td class="num">${irFmtInt(it.diasParado)} d</td></tr>`;
   }).join('');
-  const resto = d.itens.length > MOSTRAR ? `<div class="rp-celtip-mais">+ ${irFmtInt(d.itens.length - MOSTRAR)} item(ns)</div>` : '';
-  el.innerHTML = `<div class="rp-celtip-tit">${irEsc(d.local || '(vazio)')} · ${irEsc(d.faixa)}</div>
-    <table class="rp-celtip-tab"><thead><tr><th></th><th>Item</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num">Parado</th></tr></thead>
-    <tbody>${linhas}</tbody></table>${resto}`;
-  el.classList.add('show');
-  const rect = ev.currentTarget.getBoundingClientRect();
-  el.style.top = (rect.bottom + window.scrollY + 2) + 'px';
-  el.style.left = (rect.left + window.scrollX) + 'px';
-  requestAnimationFrame(()=>{
-    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-    const w = el.offsetWidth, h = el.offsetHeight;
-    const left = rect.left + window.scrollX;
-    const limite = window.scrollX + vw - 8;
-    if(left + w > limite) el.style.left = Math.max(window.scrollX + 8, limite - w) + 'px';
-    // Sem espaço embaixo: abre acima da célula (se também não couber, o painel rola).
-    if(rect.bottom + 2 + h > vh - 8 && rect.top - 2 - h >= 8) el.style.top = (rect.top + window.scrollY - 2 - h) + 'px';
-  });
+  el.innerHTML = `<div class="td-ov" onclick="irTransCelFechar()"></div><div class="td-dr" role="dialog" aria-label="Itens da célula">
+    <div class="td-h"><button type="button" onclick="irTransCelFechar()" aria-label="Fechar">✕</button>
+      <span class="mono">${irEsc(d.local || '(vazio)')}</span><b>${irEsc(irTransNome(d.local))}</b><small>Parado há ${irEsc(d.faixa)}</small></div>
+    <div class="td-b">
+      <div class="td-k"><div><span>Itens</span><b>${irFmtInt(itens.length)}</b></div><div><span>Peças</span><b>${irFmtInt(pecas)}</b></div><div><span>Valor</span><b>${irFmtMoney(valor)}</b></div></div>
+      <div class="td-tab"><table class="rp-celtip-tab"><thead><tr><th></th><th>Item</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num">Parado</th></tr></thead>
+      <tbody>${linhas}</tbody></table></div>
+    </div></div>`;
+  el.classList.add('on');
 }
-function irTransCelTipOff(){
-  // Pequena espera: dá tempo do mouse sair da célula e entrar no painel.
-  clearTimeout(IR._transTipTimer);
-  IR._transTipTimer = setTimeout(()=>{
-    const el = document.getElementById('transCelTip');
-    if(el) el.classList.remove('show');
-  }, 220);
+function irTransCelFechar(){
+  const el = document.getElementById('transDrawer');
+  if(el){ el.classList.remove('on'); el.innerHTML = ''; }
 }
+document.addEventListener('keydown', ev=>{ if(ev.key==='Escape') irTransCelFechar(); });
 /* Barrinhas de valor acumulado por idade, acima de cada tabela. A pergunta é
    "quanto dinheiro está represado em cada faixa" — e a resposta em barra se lê
    antes da tabela, que é onde estão os detalhes. */
@@ -1041,7 +1024,7 @@ function irTransPainelSetorReport(g, classe){
           let tip = '';
           if(interativo && p.itensFaixa && p.itensFaixa[l] && p.itensFaixa[l].length){
             const idx = IR._transTip.push({local:p.x1, faixa:l, itens:p.itensFaixa[l]}) - 1;
-            tip = ` tabindex="0" onmouseenter="irTransCelTip(event,${idx})" onmouseleave="irTransCelTipOff()" onfocus="irTransCelTip(event,${idx})" onblur="irTransCelTipOff()"`;
+            tip = ` tabindex="0" role="button" title="Clique para ver os itens" onclick="irTransCelAbrir(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();irTransCelAbrir(${idx});}"`;
           }
           return `<td class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}${tip?' rp-cel-tip':''}"${tip}>${
             irFmtInt(p.cel[l])}<span class="rp-cel-valor">${irFmtMoney(p.celValor[l]||0)}</span></td>`;
