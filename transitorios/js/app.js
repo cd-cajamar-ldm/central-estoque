@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v18';
+const IR_APP_VERSION = 'v19';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -248,10 +248,10 @@ function irCloseSidebarMobile(){
 // IGN não é setor: é o endereço que não conta como transitório (expedição em uso,
 // picking, área operacional normal). Fica visível num painel próprio pra ninguém
 // achar que o número sumiu, mas fora do total.
-const IR_TRANS_SETORES = ['TSF','C.E','INB','OUT','TRP','REV','IGN'];
+const IR_TRANS_SETORES = ['TSF','C.E','INB','OUT','TRP','REV','TRN','IGN'];
 const IR_TRANS_SETOR_NOME = {
   'C.E':'Controle de Estoque', INB:'Inbound', OUT:'Outbound',
-  TRP:'Transporte', REV:'Reversa', TSF:'Transferência', IGN:'Desconsiderado'
+  TRP:'Transporte', REV:'Reversa', TSF:'Transferência', TRN:'Transitório', IGN:'Desconsiderado'
 };
 // Só pro boletim (barra de cor ao lado do nome do setor) — a tela usa o azul/
 // laranja de marca pra tudo, mas o boletim precisa diferenciar setor por cor
@@ -316,9 +316,10 @@ const IR_TRANS_SETOR_ARTE = {
     +[0,-1.4,-2.8].map(d=>`<g class="an-ida" style="animation-delay:${d}s">${IR_ARTE.caixa(160,26,24,18)}</g>`).join('')
     +[0,-1.4,-2.8].map(d=>`<g class="an-volta" style="animation-delay:${d}s">${IR_ARTE.caixa(340,70,24,18)}</g>`).join('')
 };
+IR_TRANS_SETOR_ARTE.TRN = IR_TRANS_SETOR_ARTE.TSF; // setor genérico "Transitório" usa a cena de transferência
 const IR_TRANS_SETOR_COR = {
   'C.E':'#001A72', INB:'#2E6F9E', OUT:'#B3261E',
-  TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6'
+  TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6', TRN:'#0F6E8C'
 };
 /* O setor dono do endereço vem da CLASSE LOCAL do WMS: TSF, C.E, INB, OUT, TRP e
    REV são os códigos que a operação cadastra. Endereço novo com a classe certa
@@ -341,13 +342,13 @@ function irTransClasseChave(c){
   const k = String(c||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
   return k || '_SEM';
 }
-/* QRY0014: o Grupo Classe TRAN diz quais endereços são transitórios. Com ela
+/* QRY0014: o Grupo Classe TRANS diz quais endereços são transitórios. Com ela
    carregada, tudo que não é TRAN fica fora dos transitórios (é armazenagem,
    picking, etc.), qualquer que seja a classe local. Sem ela, vale a regra antiga. */
 function irTransCarregaQ14(q){
   IR.q14 = q || null;
   IR._q14Ref = null;
-  IR._q14Ids = q && q.tran && q.tran.length ? new Set(q.tran.map(t=>String(t.id))) : null;
+  IR._q14Ids = q && q.ids && q.ids.length ? new Set(q.ids.map(String)) : null;
   IR._transGanhoLocal = null;
 }
 // A QRY0014 só vale se casar com o estoque: se nenhum endereço da 390 aparece nela
@@ -367,6 +368,7 @@ function irTransSetorDe(l){
     if(cfg.coleta) return 'COLETA';
     if(cfg.setor) return cfg.setor;
   }
+  if(irTransClasseChave(l.clal)==='TRANS') return 'TRN'; // classe TRANS do WMS = transitório
   const clal = IR_TRANS_CLASSE_MAPA[String(l.clal||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase()];
   if(clal) return clal;
   // Sem classe cadastrada não há setor. O palpite por prefixo saiu: ele colocava
@@ -1025,7 +1027,6 @@ function irRenderTransitorios(){
   irTransSnapshotSeNecessario(c, c.lista.filter(g=>g.setor && g.setor!=='IGN')); // um ponto por dia no histórico
   const m = IR.est390Meta || {};
   const logs = irTransLogsPresentes();
-  const naoClass = c.lista.find(g=>!g.setor);
   return `
     <div class="ofe-head" style="margin-bottom:4px;">
       <h3 style="margin:0;">Transitórios</h3>
@@ -1033,10 +1034,6 @@ function irRenderTransitorios(){
     </div>
     ${irRenderTransEmailForm()}
     ${irTransBoletimHtml('rp-tela')}
-    ${naoClass ? `<div class="panel"><div class="ofe-head">
-      <h3>Não classificado</h3>
-      <span class="field-hint">${irFmtMoney(naoClass.valor)} · ${irFmtInt(naoClass.locais.length)} endereços · ${irFmtInt(naoClass.prefixos.size)} transitórios</span>
-    </div>${irTransTabelaPrefixos(naoClass)}</div>` : ''}
   `;
 }
 /* Uma tabela por setor, no formato do relatório de pendência: uma linha por
@@ -1213,35 +1210,6 @@ function irTransPainelSetorReport(g, classe){
       </tr></tfoot>
     </table></div>
   </div>`;
-}
-/* Os prefixos sem setor, com o botão de classificar em cada linha. É por aqui que
-   o mapa vai sendo corrigido, sem menu de configuração separado. */
-function irTransTabelaPrefixos(g){
-  const porPrefixo = new Map();
-  for(const l of g.locais){
-    const chave = irTransChave(l);
-    if(!porPrefixo.has(chave)) porPrefixo.set(chave, {x1:chave, prefixo:l.x1, valor:0, qtd:0, n:0, ex:l.desc, clal:new Set()});
-    const p = porPrefixo.get(chave); p.valor += l.valor; p.qtd += l.qtd; p.n++;
-    if(l.clal) p.clal.add(l.clal);
-  }
-  const lista = Array.from(porPrefixo.values()).sort((a,b)=>b.valor-a.valor);
-  return `<div class="table-wrap"><div class="table-scroll" style="max-height:420px;">
-    <table class="conc-table">
-      <thead><tr><th>Local transitório</th><th>Exemplo</th><th>Classe no WMS</th><th class="num">Endereços</th><th class="num">Peças</th><th class="num">Valor</th><th>Setor</th></tr></thead>
-      <tbody>${lista.map(p=>`<tr>
-        <td class="mono">${irEsc(p.x1||'(vazio)')}</td>
-        <td>${irEsc(p.ex||'')}</td>
-        <td class="mono">${irEsc(Array.from(p.clal||[]).join(', ') || '—')}</td>
-        <td class="mono">${irFmtInt(p.n)}</td>
-        <td class="mono">${irFmtInt(p.qtd)}</td>
-        <td class="mono">${irFmtMoney(p.valor)}</td>
-        <td><select onchange="irTransSetPrefixo('${irEsc(p.prefixo||p.x1)}', this.value)">
-          <option value="">—</option>
-          ${IR_TRANS_SETORES.map(x=>`<option value="${x}">${irEsc(IR_TRANS_SETOR_NOME[x]||x)}</option>`).join('')}
-        </select></td>
-      </tr>`).join('')}</tbody>
-    </table>
-  </div></div>`;
 }
 /* Boletim em imagem pros gestores: é o MESMO painel da tela, reaproveitado por
    setor, e não uma segunda montagem parecida. Duas montagens é como o boletim
@@ -1588,7 +1556,7 @@ function irProcessar14(){
         IR.q14Processing = false; worker.terminate();
         irTransCarregaQ14(await irGetConfig('transitorio-q14'));
         IR.q14File = null; IR._transGanhos = null;
-        irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRAN) na QRY0014.');
+        irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRANS) na QRY0014.');
         irRenderView(); resolve(true);
       }
     };

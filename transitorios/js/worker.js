@@ -252,6 +252,9 @@ async function runPipeline390({buf390}){
   post('progress', {stage:'Concluído.', pct:100});
   self.postMessage({type:'done390', locais: linhas.length, itens: porItem.size, valorTotal, pecasTotal});
 }
+// Grupos Classe da QRY0014 que valem como transitório. Por enquanto só TRANS — o
+// grupo TRAN (outro cadastro) fica de fora até alguém pedir; é só acrescentar aqui.
+const GRUPOS_TRANSITORIO = ['TRANS'];
 async function runPipeline14({buf14}){
   post('progress', {stage:'Lendo QRY0014...', pct:10});
   const wb = XLSX.read(buf14, {type:'array', cellDates:true});
@@ -259,21 +262,22 @@ async function runPipeline14({buf14}){
   if(!rows.length) throw new Error('QRY0014: planilha vazia.');
   const r = buildAliasResolver(Object.keys(rows[0]), ALIAS_14);
   validateColumns(r, ['id','grupo'], 'QRY0014');
-  const grupos = {}, tran = [];
+  const grupos = {}, ids = [];
+  let ocupados = 0, pecas = 0;
   for(const row of rows){
     const g = String(getVal(row, r.grupo) ?? '').trim().toUpperCase();
     grupos[g] = (grupos[g]||0) + 1;
-    if(g !== 'TRAN') continue;
+    if(GRUPOS_TRANSITORIO.indexOf(g) < 0) continue;
     const id = irNormItemKey(getVal(row, r.id));
     if(!id) continue;
-    tran.push({id, desc:String(getVal(row, r.desc) ?? '').trim(), clal:String(getVal(row, r.clal) ?? '').trim(),
-      ocupado:String(getVal(row, r.estado) ?? '').trim().toUpperCase()==='OCUPADO',
-      qtd:parseNumber(getVal(row, r.qtd))||0, itens:parseNumber(getVal(row, r.itens))||0});
+    ids.push(id);
+    const q = parseNumber(getVal(row, r.qtd))||0;
+    if(q>0){ ocupados++; pecas += q; }
   }
-  if(!tran.length) throw new Error('QRY0014: nenhum endereço com Grupo Classe TRAN.');
-  await irSetConfig('transitorio-q14', {importadoEm:new Date().toISOString(), total:rows.length, grupos, tran});
+  if(!ids.length) throw new Error('QRY0014: nenhum endereço do grupo '+GRUPOS_TRANSITORIO.join('/')+'.');
+  await irSetConfig('transitorio-q14', {importadoEm:new Date().toISOString(), total:rows.length, grupos, grupoUsado:GRUPOS_TRANSITORIO, ids, ocupados, pecas});
   post('progress', {stage:'Concluído.', pct:100});
-  self.postMessage({type:'done14', tran:tran.length, total:rows.length});
+  self.postMessage({type:'done14', tran:ids.length, total:rows.length});
 }
 async function runPipeline160({buf160}){
   post('progress', {stage:'Lendo QRY0160...', pct:5});

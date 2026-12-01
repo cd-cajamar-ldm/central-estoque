@@ -159,15 +159,13 @@ function irRenderTransIndicadores(){
     irIxKpi('Prov. duplicidade', t.dup>0 ? irFmtMoney(t.dup) : '—', t.dup>0 ? irFmtPct(pDup)+' do saldo' : '', t.dup>0 ? 'medio' : ''),
     irIxKpi('Transitórios', irFmtInt(D.porSetor.reduce((a,s)=>a+s.nTrans,0)), irFmtInt(t.nEnd)+' endereços · '+irFmtInt(D.setores.length)+' setores', '')
   ].join('');
-  const semSetor = D.naoClass ? D.naoClass.valor : 0;
   return `<div class="ix">
     <div class="ix-kpis">${kpis}</div>
     <div class="ix-grid">
       <section class="ix-card ix-c-2"><h3>Há quanto tempo o dinheiro está parado</h3>${D.temData ? irIxBarrasIdade(D) : '<p class="ix-vazio">Sem data de movimento</p>'}</section>
       <section class="ix-card"><h3>Saúde da base</h3><div class="ix-chips">
-        <div><span>Sem setor (sem classe)</span><b class="${semSetor>0?'ix-ruim':''}">${semSetor>0 ? irFmtMoney(semSetor) : 'ok'}</b></div>
         <div><span>Saldo sem data de movimento</span><b class="${D.semData.valor>1?'ix-ruim':''}">${D.semData.valor>1 ? irFmtMoney(D.semData.valor) : 'ok'}</b></div>
-        <div><span>Endereços TRAN (QRY0014)</span><b class="${IR.q14 && !irTransQ14Ativa() ? 'ix-ruim' : ''}">${IR.q14 ? (irTransQ14Ativa() ? irFmtInt(IR.q14.tran.length)+' · '+irFmtInt(IR.q14.tran.filter(t=>t.ocupado).length)+' ocupados' : 'não casa com o estoque') : 'não importada'}</b></div>
+        <div><span>Endereços TRANS (QRY0014)</span><b class="${IR.q14 && !irTransQ14Ativa() ? 'ix-ruim' : ''}">${IR.q14 ? (irTransQ14Ativa() ? irFmtInt(IR.q14.ids.length)+' · '+irFmtInt(IR.q14.ocupados)+' ocupados' : 'não casa com o estoque') : 'não importada'}</b></div>
         <div><span>Classes marcadas como coleta</span><b>${irFmtInt(Object.values(IR.transClasses||{}).filter(f=>f.coleta).length)}</b></div>
         <div><span>Estoque de</span><b>${irEsc((IR.est390Meta||{}).importadoEm ? new Date(IR.est390Meta.importadoEm).toLocaleString('pt-BR') : '—')}</b></div>
       </div></section>
