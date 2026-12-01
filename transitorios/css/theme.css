@@ -1111,7 +1111,7 @@ input, select, textarea{ width:100%; border:1px solid var(--line); border-radius
   background-image:linear-gradient(90deg, color-mix(in srgb, var(--setor-cor,#001A72) 55%, #000) 0%, color-mix(in srgb, var(--setor-cor,#001A72) 62%, #000) 50%, color-mix(in srgb, var(--setor-cor,#001A72) 55%, transparent) 100%), url(../brand/menu-corredor.jpg);
   background-size:cover; background-position:center 42%; }
 .rp-setor-head::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(90deg,#FA4616,#FF7A4D,#FA4616); }
-.rp-setor-fundo{ position:absolute; right:10px; top:0; width:56%; height:100%; color:#fff; opacity:.34; pointer-events:none; }
+.rp-setor-fundo{ position:absolute; right:10px; top:0; width:56%; height:100%; color:#fff; opacity:1; pointer-events:none; -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12%); mask-image:linear-gradient(90deg,transparent 0,#000 12%); }
 .rp-setor-tit{ position:relative; display:flex; flex-direction:column; gap:6px; }
 .rp-setor-badge{ color:#FF9A73; font-size:10px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
 .rp-setor-tit h2{ font-family:'Poppins',sans-serif; font-size:24px; font-weight:700; letter-spacing:-.01em; line-height:1.15; color:#fff; }
@@ -1827,3 +1827,6 @@ table.bt-table tfoot td{
 .ix-bar2-v{ font-size:12px; font-variant-numeric:tabular-nums; color:var(--ink); }
 .ix-desc{ max-width:260px; line-height:1.25; }
 .ix-tab .rp-celtip-foto{ width:30px; height:30px; }
+
+.rp-setor-fundo .an-nuvem{ animation:anNuvem 40s linear infinite; }
+@keyframes anNuvem{ from{ transform:translateX(0); } to{ transform:translateX(-640px); } }
