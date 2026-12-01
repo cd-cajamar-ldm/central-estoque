@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v10';
+const IR_APP_VERSION = 'v11';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -255,6 +255,16 @@ const IR_TRANS_SETOR_NOME = {
 // Só pro boletim (barra de cor ao lado do nome do setor) — a tela usa o azul/
 // laranja de marca pra tudo, mas o boletim precisa diferenciar setor por cor
 // pra quem olha rápido na imagem achar o bloco certo.
+// Pictograma de fundo de cada setor (traço branco, 24x24) — vira a "foto" do
+// cabeçalho do setor, ao lado da foto do corredor tingida na cor do setor.
+const IR_TRANS_SETOR_ICONE = {
+  'C.E':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM8.5 14l2.5 2.5 4.5-5.5"/>',
+  INB:'<path d="M12 3v9m-4-4l4 4 4-4M4 16v4h16v-4"/><path d="M3 21h18"/>',
+  OUT:'<path d="M12 15V6m-4 4l4-4 4 4M4 16v4h16v-4"/><path d="M3 21h18"/>',
+  TRP:'<path d="M1 6h13v10H1zM14 9h4l3 3v4h-7z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  REV:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  TSF:'<path d="M3 8h15m-4-4l4 4-4 4M21 16H6m4-4l-4 4 4 4"/>'
+};
 const IR_TRANS_SETOR_COR = {
   'C.E':'#001A72', INB:'#2E6F9E', OUT:'#B3261E',
   TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6'
@@ -1054,7 +1064,8 @@ function irTransPainelSetorReport(g, classe){
   // simples (sem fingir saber a idade do saldo).
   return `<div class="rp-setor" style="--setor-cor:${corSetor}">
     <div class="rp-setor-head">
-      <div class="rp-setor-tit"><span class="rp-setor-bar" style="background:${corSetor}"></span>
+      <svg class="rp-setor-fundo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IR_TRANS_SETOR_ICONE[g.setor]||IR_TRANS_SETOR_ICONE['C.E']}</svg>
+      <div class="rp-setor-tit"><span class="rp-setor-badge">Pendência de movimentação</span>
         <h2>${irEsc(IR_TRANS_SETOR_NOME[g.setor]||g.setor)}</h2></div>
       <div class="rp-setor-kpis">
         ${kpi('Parado', irFmtMoney(g.valor))}
