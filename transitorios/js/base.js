@@ -324,3 +324,86 @@ function irRenderBaseTransitorios(){
     </div></div>
   </div>`;
 }
+
+/* ---------- Classes do WMS ----------
+   Lista TODAS as classes locais que aparecem no estoque (QRY0390/0160) com uma
+   caixa "É de coleta" e a escolha do setor. A decisão fica salva e vale por cima
+   da regra padrão: classe de coleta sai dos transitórios; classe com setor entra
+   nele — sem precisar mexer no cadastro do WMS. */
+function irClassesLinhas(){
+  const m = new Map();
+  for(const l of (IR.est390Locais||[])){
+    const k = irTransClasseChave(l.clal);
+    if(!m.has(k)) m.set(k, {key:k, rotulo: k==='_SEM' ? '(sem classe)' : String(l.clal).trim(), n:0, comSaldo:0, qtd:0, valor:0, ex:[]});
+    const c = m.get(k);
+    c.n++; c.qtd += l.qtd||0; c.valor += l.valor||0;
+    if((l.qtd||0) || (l.valor||0)) c.comSaldo++;
+    if(c.ex.length<3) c.ex.push(l.local);
+  }
+  return Array.from(m.values()).sort((a,b)=>b.valor-a.valor);
+}
+function irRenderClassesWms(){
+  if(!IR.est390Locais){ irCarregarEstoque390(); return irDivCarregando(); }
+  if(!IR.est390Locais.length){
+    return irEmptyState('Sem estoque importado',
+      'As bases vêm sozinhas do Almoxarifado da Oficina. Confira se elas estão lá e se a pasta Bases está conectada neste computador.',
+      "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
+  }
+  const L = irClassesLinhas(), cfgs = IR.transClasses || {};
+  const ro = window.LDM_SOMENTE_LEITURA ? ' disabled' : '';
+  IR._classeRot = {}; L.forEach(c=>{ IR._classeRot[c.key] = c.rotulo; });
+  const padrao = c => IR_TRANS_CLASSE_MAPA[c.key] || '';
+  const decidida = c => { const f = cfgs[c.key]; return !!(f && (f.coleta || f.setor)); };
+  const nColeta = L.filter(c=>(cfgs[c.key]||{}).coleta).length;
+  const nPend = L.filter(c=>!decidida(c) && !padrao(c)).length;
+  const linhas = L.map(c=>{
+    const f = cfgs[c.key] || {}, def = padrao(c);
+    const setor = f.setor || def;
+    const sit = f.coleta ? '<span class="cl-tag cl-coleta">Coleta · fora dos transitórios</span>'
+      : setor ? `<span class="cl-tag cl-trans">Transitório · ${irEsc(IR_TRANS_SETOR_NOME[setor]||setor)}</span>`
+      : '<span class="cl-tag cl-pend">Sem decisão</span>';
+    return `<tr class="${f.coleta?'cl-lin-coleta':''}">
+      <td class="mono"><b>${irEsc(c.rotulo)}</b></td>
+      <td class="mono">${irEsc(c.ex.join(', '))}</td>
+      <td class="num mono">${irFmtInt(c.n)}</td>
+      <td class="num mono">${irFmtInt(c.comSaldo)}</td>
+      <td class="num mono">${irFmtInt(c.qtd)}</td>
+      <td class="num mono">${irFmtMoney(c.valor)}</td>
+      <td class="cl-chk"><label><input type="checkbox" ${f.coleta?'checked':''}${ro} onchange="irClasseSet('${c.key}','coleta',this.checked)"> É de coleta</label></td>
+      <td><select${ro}${f.coleta?' disabled':''} onchange="irClasseSet('${c.key}','setor',this.value)">
+        <option value="">${def ? 'Padrão ('+irEsc(IR_TRANS_SETOR_NOME[def]||def)+')' : '—'}</option>
+        ${IR_TRANS_SETORES.map(x=>`<option value="${x}"${f.setor===x?' selected':''}>${irEsc(IR_TRANS_SETOR_NOME[x]||x)}</option>`).join('')}
+      </select></td>
+      <td>${sit}</td></tr>`;
+  }).join('');
+  return `<div class="panel">
+    <div class="ofe-head"><h3>Classes do WMS</h3></div>
+    <div class="ofe-resumo">
+      <div class="ofe-num"><span class="ofe-num-lbl">Classes</span><strong class="mono">${irFmtInt(L.length)}</strong></div>
+      <div class="ofe-num"><span class="ofe-num-lbl">Marcadas como coleta</span><strong class="mono">${irFmtInt(nColeta)}</strong></div>
+      <div class="ofe-num"><span class="ofe-num-lbl">Sem decisão</span><strong class="mono">${irFmtInt(nPend)}</strong></div>
+    </div>
+    <p class="field-hint">Marque <b>É de coleta</b> nas classes que são de picking/armazenagem: elas saem dos transitórios.
+    Nas demais, escolha o setor (ou deixe no padrão). A decisão fica salva e vale por cima do cadastro do WMS.</p>
+    <div class="table-wrap"><div class="table-scroll" style="max-height:min(70vh,780px);">
+      <table class="conc-table cl-table">
+        <thead><tr><th>Classe</th><th>Exemplos de endereço</th><th class="num">Endereços</th><th class="num">Com saldo</th><th class="num">Peças</th><th class="num">Valor</th><th>Coleta?</th><th>Setor</th><th>Situação</th></tr></thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    </div></div>
+  </div>`;
+}
+async function irClasseSet(key, campo, valor){
+  if(window.LDM_SOMENTE_LEITURA) return;
+  const mapa = Object.assign({}, IR.transClasses||{});
+  const f = Object.assign({rotulo:(IR._classeRot||{})[key]||key}, mapa[key]||{});
+  if(campo==='coleta') f.coleta = !!valor; else f.setor = valor || '';
+  if(!f.coleta && !f.setor) delete mapa[key]; else mapa[key] = f;
+  IR.transClasses = mapa;
+  IR._transGanhoLocal = null;
+  const sc = document.querySelector('.cl-table')?.closest('.table-scroll'), top = sc ? sc.scrollTop : 0;
+  await irSetConfig('transitorio-classes', mapa);
+  if(window.LDM_NUVEM) LDM_NUVEM.marcar();
+  irRenderView();
+  const sc2 = document.querySelector('.cl-table')?.closest('.table-scroll'); if(sc2) sc2.scrollTop = top;
+}
