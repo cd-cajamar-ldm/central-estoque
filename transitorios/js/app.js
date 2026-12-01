@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v6';
+const IR_APP_VERSION = 'v7';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -537,8 +537,14 @@ function irTransCelTip(ev, idx){
   const d = (IR._transTip||[])[idx];
   if(!d || !d.itens || !d.itens.length) return;
   let el = document.getElementById('transCelTip');
-  if(!el){ el = document.createElement('div'); el.id = 'transCelTip'; el.className = 'rp-celtip'; document.body.appendChild(el); }
-  const MOSTRAR = 12;
+  if(!el){
+    el = document.createElement('div'); el.id = 'transCelTip'; el.className = 'rp-celtip'; document.body.appendChild(el);
+    // O mouse pode entrar no painel (rolar a lista, ler): não some enquanto estiver sobre ele.
+    el.addEventListener('mouseenter', ()=>clearTimeout(IR._transTipTimer));
+    el.addEventListener('mouseleave', ()=>irTransCelTipOff());
+  }
+  clearTimeout(IR._transTipTimer);
+  const MOSTRAR = 60;
   const itensMostrados = d.itens.slice(0, MOSTRAR);
   irTransFotosPedir(itensMostrados.map(it=>it.item));
   const linhas = itensMostrados.map(it=>{
@@ -554,17 +560,25 @@ function irTransCelTip(ev, idx){
     <tbody>${linhas}</tbody></table>${resto}`;
   el.classList.add('show');
   const rect = ev.currentTarget.getBoundingClientRect();
-  el.style.top = (rect.bottom + window.scrollY + 6) + 'px';
+  el.style.top = (rect.bottom + window.scrollY + 2) + 'px';
   el.style.left = (rect.left + window.scrollX) + 'px';
   requestAnimationFrame(()=>{
-    const w = el.offsetWidth, limite = window.scrollX + document.documentElement.clientWidth - 8;
+    const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+    const w = el.offsetWidth, h = el.offsetHeight;
     const left = rect.left + window.scrollX;
-    if(left + w > limite) el.style.left = Math.max(8, limite - w) + 'px';
+    const limite = window.scrollX + vw - 8;
+    if(left + w > limite) el.style.left = Math.max(window.scrollX + 8, limite - w) + 'px';
+    // Sem espaço embaixo: abre acima da célula (se também não couber, o painel rola).
+    if(rect.bottom + 2 + h > vh - 8 && rect.top - 2 - h >= 8) el.style.top = (rect.top + window.scrollY - 2 - h) + 'px';
   });
 }
 function irTransCelTipOff(){
-  const el = document.getElementById('transCelTip');
-  if(el) el.classList.remove('show');
+  // Pequena espera: dá tempo do mouse sair da célula e entrar no painel.
+  clearTimeout(IR._transTipTimer);
+  IR._transTipTimer = setTimeout(()=>{
+    const el = document.getElementById('transCelTip');
+    if(el) el.classList.remove('show');
+  }, 220);
 }
 /* Barrinhas de valor acumulado por idade, acima de cada tabela. A pergunta é
    "quanto dinheiro está represado em cada faixa" — e a resposta em barra se lê
