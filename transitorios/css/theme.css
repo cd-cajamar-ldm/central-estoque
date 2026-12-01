@@ -1756,7 +1756,7 @@ table.bt-table tfoot td{
 
 /* Animação da arte de fundo dos cabeçalhos de setor (desliga com "reduzir movimento"). */
 .rp-setor-fundo .an-roda{ transform-box:fill-box; transform-origin:center; animation:anSpin .8s linear infinite; }
-.rp-setor-fundo .an-gira{ transform-box:view-box; transform-origin:259px 76px; animation:anSpin 9s linear infinite; }
+.rp-setor-fundo .an-gira{ transform-box:view-box; transform-origin:259px 62px; animation:anSpin 9s linear infinite; }
 .rp-setor-fundo .an-bob{ animation:anBob .45s ease-in-out infinite alternate; }
 .rp-setor-fundo .an-dash{ stroke-dasharray:10 10; animation:anDash .5s linear infinite; }
 .rp-setor-fundo .an-poste{ animation:anPoste 2.4s linear infinite; }
@@ -1830,3 +1830,33 @@ table.bt-table tfoot td{
 
 .rp-setor-fundo .an-nuvem{ animation:anNuvem 40s linear infinite; }
 @keyframes anNuvem{ from{ transform:translateX(0); } to{ transform:translateX(-640px); } }
+
+/* caixas da carreta: Inbound tira, Outbound coloca (ciclo de 10 s, junto com a carreta) */
+.rp-setor-fundo .an-desce0{ animation:anDesce0 10s linear infinite; }
+@keyframes anDesce0{ 0%,42%{ opacity:1; transform:translateX(0); } 46%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega0{ animation:anCarrega0 10s linear infinite; }
+@keyframes anCarrega0{ 0%,6%{ opacity:0; transform:translateX(-24px); } 10%,100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-desce1{ animation:anDesce1 10s linear infinite; }
+@keyframes anDesce1{ 0%,48%{ opacity:1; transform:translateX(0); } 52%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega1{ animation:anCarrega1 10s linear infinite; }
+@keyframes anCarrega1{ 0%,12%{ opacity:0; transform:translateX(-24px); } 16%,100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-desce2{ animation:anDesce2 10s linear infinite; }
+@keyframes anDesce2{ 0%,54%{ opacity:1; transform:translateX(0); } 58%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega2{ animation:anCarrega2 10s linear infinite; }
+@keyframes anCarrega2{ 0%,18%{ opacity:0; transform:translateX(-24px); } 22%,100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-desce3{ animation:anDesce3 10s linear infinite; }
+@keyframes anDesce3{ 0%,60%{ opacity:1; transform:translateX(0); } 64%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega3{ animation:anCarrega3 10s linear infinite; }
+@keyframes anCarrega3{ 0%,24%{ opacity:0; transform:translateX(-24px); } 28%,100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-desce4{ animation:anDesce4 10s linear infinite; }
+@keyframes anDesce4{ 0%,66%{ opacity:1; transform:translateX(0); } 70%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega4{ animation:anCarrega4 10s linear infinite; }
+@keyframes anCarrega4{ 0%,30%{ opacity:0; transform:translateX(-24px); } 34%,100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-desce5{ animation:anDesce5 10s linear infinite; }
+@keyframes anDesce5{ 0%,72%{ opacity:1; transform:translateX(0); } 76%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega5{ animation:anCarrega5 10s linear infinite; }
+@keyframes anCarrega5{ 0%,36%{ opacity:0; transform:translateX(-24px); } 40%,100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-desce6{ animation:anDesce6 10s linear infinite; }
+@keyframes anDesce6{ 0%,78%{ opacity:1; transform:translateX(0); } 82%,99%{ opacity:0; transform:translateX(-24px); } 100%{ opacity:1; transform:none; } }
+.rp-setor-fundo .an-carrega6{ animation:anCarrega6 10s linear infinite; }
+@keyframes anCarrega6{ 0%,42%{ opacity:0; transform:translateX(-24px); } 46%,100%{ opacity:1; transform:none; } }

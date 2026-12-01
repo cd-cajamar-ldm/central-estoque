@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v20';
+const IR_APP_VERSION = 'v21';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -280,6 +280,23 @@ const IR_ARTE = {
   // carreta: baú branco com faixa laranja, cabine azul com vidro e farol
   carreta:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#gaAco)"/><rect x="${x}" y="${y}" width="${w}" height="7" rx="3" fill="#001A72"/><rect x="${x}" y="${y+h*.58}" width="${w}" height="9" fill="#FE5000"/><rect x="${x+w*.1}" y="${y+h*.22}" width="${w*.3}" height="9" rx="2" fill="#001A72" opacity=".85"/>`
     +`<path d="M${x+w} ${y+h*.2}h34l24 ${h*.42}v${h*.38}h-58z" fill="#1B3FB8"/><path d="M${x+w+8} ${y+h*.2+8}h20l14 ${h*.28}h-34z" fill="#BFE3FF"/><rect x="${x+w+54}" y="${y+h*.72}" width="6" height="7" fill="#FFD24A"/>`,
+  // arco com ponta de seta orientada pela tangente (ângulos em graus, 0° = direita, sentido horário)
+  arco:(cx,cy,r,a0,a1,cor)=>{ const R=a=>a*Math.PI/180, P=a=>[cx+r*Math.cos(R(a)), cy+r*Math.sin(R(a))];
+    const [x0,y0]=P(a0), [x1,y1]=P(a1), tx=-Math.sin(R(a1)), ty=Math.cos(R(a1)), nx=Math.cos(R(a1)), ny=Math.sin(R(a1));
+    const f=n=>n.toFixed(1);
+    return `<path d="M${f(x0)} ${f(y0)}A${r} ${r} 0 ${(a1-a0)>180?1:0} 1 ${f(x1)} ${f(y1)}" stroke="${cor}" stroke-width="6" fill="none" stroke-linecap="round"/>`
+      +`<path d="M${f(x1+tx*16)} ${f(y1+ty*16)}L${f(x1+nx*10)} ${f(y1+ny*10)}L${f(x1-nx*10)} ${f(y1-ny*10)}z" fill="${cor}"/>`; },
+  // carreta de doca em corte: o baú aparece por dentro, com as caixas DENTRO dele;
+  // modo 'in' (Inbound) tira as caixas, 'out' (Outbound) coloca
+  carretaAberta:(x,y,w,h,modo)=>{
+    const A = IR_ARTE, topo = y+7, piso = y+h-4;
+    const pos = [[x+8,piso-22],[x+39,piso-22],[x+70,piso-22],[x+101,piso-22],[x+23,piso-46],[x+54,piso-46],[x+85,piso-46]];
+    const cx = pos.map((q,i)=>`<g class="${modo==='in'?'an-desce':'an-carrega'}${i}">${A.caixa(q[0],q[1],28,22)}</g>`).join('');
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#1C2138"/><rect x="${x+4}" y="${topo}" width="${w-8}" height="${h-11}" fill="#2A3150"/>`
+      +cx
+      +`<rect x="${x}" y="${y}" width="${w}" height="7" rx="3" fill="url(#gaAco)"/><rect x="${x}" y="${y+3}" width="${w}" height="3" fill="#FE5000"/>`
+      +`<rect x="${x}" y="${piso}" width="${w}" height="6" rx="2" fill="#C3CBDB"/><rect x="${x}" y="${y}" width="5" height="${h}" fill="#C3CBDB"/><rect x="${x+w-6}" y="${y}" width="6" height="${h}" fill="#C3CBDB"/>`
+      +`<path d="M${x+w} ${y+h*.2}h34l24 ${h*.42}v${h*.38}h-58z" fill="#1B3FB8"/><path d="M${x+w+8} ${y+h*.2+8}h20l14 ${h*.28}h-34z" fill="#BFE3FF"/><rect x="${x+w+54}" y="${y+h*.72}" width="6" height="7" fill="#FFD24A"/>`; },
   predios:()=>`<g opacity=".42" fill="#fff"><rect x="136" y="82" width="22" height="40"/><rect x="180" y="96" width="18" height="26"/><rect x="466" y="66" width="32" height="56"/><rect x="500" y="90" width="20" height="32"/></g><g fill="#FFD24A" opacity=".8"><rect x="472" y="76" width="7" height="6"/><rect x="484" y="76" width="7" height="6"/><rect x="472" y="90" width="7" height="6"/><rect x="484" y="90" width="7" height="6"/></g>`,
   empilhadeira:(x,y,comCaixa)=>`<rect x="${x}" y="${y}" width="36" height="22" rx="3" fill="#F2B01E"/><rect x="${x+4}" y="${y-14}" width="22" height="14" rx="2" fill="#E59C0C"/><path d="M${x+7} ${y-12}h16v10H${x+7}z" fill="#BFE3FF"/><path d="M${x+6} ${y-14}V${y-24}h20V${y-14}" stroke="#3B4256" stroke-width="2" fill="none"/>`
     +`<rect x="${x+38}" y="${y-30}" width="4" height="${52}" fill="#2B3148"/><rect x="${x+38}" y="${y+18}" width="28" height="4" fill="#2B3148"/>`
@@ -292,8 +309,7 @@ const IR_ARTE = {
 };
 function irArteDoca(dir){
   const A = IR_ARTE, entra = dir==='in';
-  const truck = A.carreta(292,58,134,64)
-    +A.caixa(300,98,30,24)+A.caixa(334,98,30,24)+A.caixa(368,98,30,24)+A.caixa(318,72,32,26)
+  const truck = A.carretaAberta(292,58,134,64, entra?'in':'out')
     +A.roda(332,126,10)+A.roda(376,126,10)+A.roda(470,126,10);
   const esteira = [0,-1.6,-3.2].map(d=>`<g class="${entra?'an-esq':'an-dir'}" style="animation-delay:${d}s">${A.caixa(entra?300:150,14,16,13)}</g>`).join('');
   return A.piso()+A.predios()
@@ -321,7 +337,7 @@ const IR_TRANS_SETOR_ARTE = {
     +`<path d="M476 40v60" stroke="#fff" stroke-width="3"/><path d="M476 40h30l-9 10 9 10h-30z" fill="#3DDC84"/>`,
   REV: IR_ARTE.piso()+IR_ARTE.predios()+IR_ARTE.palete(210,104,92)
     +IR_ARTE.caixa(222,78,34,26)+IR_ARTE.caixa(262,78,34,26)+IR_ARTE.caixa(240,52,36,26)
-    +`<g class="an-gira"><path d="M196 70A64 64 0 0 1 318 38" stroke="#3DDC84" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M304 14l18 24-28 8z" fill="#3DDC84"/><path d="M322 88A64 64 0 0 1 200 112" stroke="#FFB347" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M214 130l-18-24 28-8z" fill="#FFB347"/></g>`
+    +`<g class="an-gira">${IR_ARTE.arco(259,62,50,190,340,'#3DDC84')}${IR_ARTE.arco(259,62,50,10,160,'#FFB347')}</g>`
     +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56,'#FFB347')+IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56,'#3DDC84')
     +[0,-1.5].map(d=>`<g class="an-dir" style="animation-delay:${d}s">${IR_ARTE.caixa(448,92,14,12)}</g>`).join(''),
   'C.E': IR_ARTE.piso()
