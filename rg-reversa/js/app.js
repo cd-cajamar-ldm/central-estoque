@@ -1511,7 +1511,7 @@ function embuteImagensCss(css,base){
 function painelHtml(){
   var q='?v='+RG_VERSAO.n, raiz=new URL('./',location.href).href;
   var dados=dadosDoPainel(), json;
-  return urlDataUri(raiz+'brand/Logo_LDM_icon.png').then(function(logo){ dados.logo=logo; json=JSON.stringify(dados); return comprime(json); }).then(function(gz){ return Promise.all([ lerUrl(raiz+'index.html'+q), lerUrl(raiz+'css/theme.css'+q), lerUrl(raiz+'css/rg.css'+q), lerUrl(raiz+'js/versao.js'+q), lerUrl(raiz+'js/comum.js'+q), lerUrl(raiz+'js/app.js'+q), Promise.resolve(gz) ]); }).then(function(r){
+  return urlDataUri(raiz+'brand/Logo_LDM_icon.png').then(function(logo){ dados.logo=logo; json=JSON.stringify(dados); return null; }).then(function(gz){ return Promise.all([ lerUrl(raiz+'index.html'+q), lerUrl(raiz+'css/theme.css'+q), lerUrl(raiz+'css/rg.css'+q), lerUrl(raiz+'js/versao.js'+q), lerUrl(raiz+'js/comum.js'+q), lerUrl(raiz+'js/app.js'+q), Promise.resolve(gz) ]); }).then(function(r){
     var idx=r[0], doc=new DOMParser().parseFromString(idx,'text/html'), body=doc.body;
     Array.prototype.forEach.call(body.querySelectorAll('script,noscript,#telaAcesso'),function(e){ e.remove(); });
     var imgs=Array.prototype.slice.call(body.querySelectorAll('img[src]')), seq=Promise.resolve();
@@ -1520,7 +1520,7 @@ function painelHtml(){
       var extra='.sidebar, .sidebar-backdrop, .mobile-menu-btn, .rgx-rel, [data-act^="exporta"], [data-act$="xlsx"], .zoom-ctrl{ display:none !important; }'+
         '.snap-sec{ padding-top:20px; margin-bottom:30px; } .snap-tit{ margin:0 0 14px; } .snap-tit h2{ margin:0; font:800 22px Poppins,Inter,sans-serif; color:var(--ink,#14183A); letter-spacing:-.01em; }';
       var b64=r[6] ? bufB64(r[6]) : null;
-      var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/<\//g,'<\\/')+'</script>';
+      var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/</g,'\\u003c')+'</script>';
       var codigo=(r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
       var loader="(async function(){var el=document.getElementById('snap'),txt;"+
         "if(el.dataset.gz==='1'){var bin=atob(el.textContent.trim()),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);txt=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}else{txt=el.textContent;}"+
@@ -1958,7 +1958,6 @@ function inicia(){
   aplicaZoom(zoomAtual());
   var v=$('sidebarVersao');
   if(v) v.textContent=RG.versaoTxt();
-  var rp=$('appRodape'); if(rp) rp.textContent=versaoTxt();
   if(!window.RG_SNAPSHOT) RG.vigiaVersao('js/versao.js');
   var h=''; try { h=decodeURIComponent(location.hash.slice(1)); } catch(e){}
   if(TABS[h]) S.tab=h;
