@@ -205,18 +205,26 @@ function irCaBaseAviso(d){
   if(typeof IR_PASTA_SUPORTA!=='undefined' && IR_PASTA_SUPORTA && IR.pastaHandle){
     if(IR.pastaPerm && IR.pastaPerm!=='granted') acao = `<button type="button" class="ca-base-bt" onclick="irPastaReautorizar()">Liberar pasta e atualizar</button>`;
     else if(typeof irPastaNovo==='function' && irPastaNovo('410')) acao = `<button type="button" class="ca-base-bt" onclick="irPastaAtualizar()">Atualizar 410 da pasta</button>`;
-    else if(atrasada) acao = `<span class="ca-base-obs">o arquivo da pasta também vai só até essa data</span>`;
   }
   return ult ? `<span class="ca-base-row"><span class="ca-base ${atrasada?'atrasada':''}">Base até ${ult.slice(8,10)}/${ult.slice(5,7)}</span>${acao}</span>` : '';
+}
+
+/* Sem a QRY410: a atualização é automática (Almoxarifado da Oficina). A tela só
+   dispara a busca sozinha — sem botão — e se redesenha quando ela termina. */
+function irCaSemBase(){
+  if(typeof irAutoAlmox==='function' && !IR.almoxRodando && !IR.net410Processing && (!IR._caAutoEm || Date.now()-IR._caAutoEm > 60000)){
+    IR._caAutoEm = Date.now(); setTimeout(()=>irAutoAlmox(false).finally(()=>{ if(IR.currentTab==='ciclo') irRenderView(); }), 0);
+  }
+  return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">Atualizando a QRY410 automaticamente…</p></div>`;
 }
 
 /* ---------- tela ---------- */
 function irRenderCentralAjustes(){
   const anos = IR.net410Anos||[];
-  if(!anos.length) return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">Importe a QRY410 na aba <a href="#" onclick="irSwitchTab('importacao');return false;">Importação</a>.</p></div>`;
+  if(!anos.length) return irCaSemBase();
   const d = IR.net410Data;
   if(!d) return `<div class="panel"><p class="field-hint">Carregando...</p></div>`;
-  if(!(d.linhasLogica||[]).length) return `<div class="panel"><h3>Central de Ajustes</h3><p class="field-hint">Reimporte a QRY410 na aba <a href="#" onclick="irSwitchTab('importacao');return false;">Importação</a>.</p></div>`;
+  if(!(d.linhasLogica||[]).length) return irCaSemBase();
   const S = IR.caS, qtd = irCaQtd();
   const todas = irCaLinhasAno(d);
   const meses = Array.from(new Set(irCaLinhasAno(d).map(l=>l.mes))).filter(Boolean).sort();
