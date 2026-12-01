@@ -277,7 +277,7 @@ const IR_ARTE = {
       +`<rect x="${x+w*.1}" y="${y+h*.66}" width="${w*.28}" height="${h*.16}" fill="#fff" opacity=".7"/>`; },
   palete:(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="5" fill="#B77A3C"/><rect x="${x}" y="${y+5}" width="9" height="7" fill="#7C4D22"/><rect x="${x+w/2-4}" y="${y+5}" width="9" height="7" fill="#7C4D22"/><rect x="${x+w-9}" y="${y+5}" width="9" height="7" fill="#7C4D22"/>`,
   seta:(x1,x2,y,cor)=>{ const d = x2>x1?-1:1; return `<path d="M${x1} ${y}H${x2}M${x2+d*12} ${y-8}L${x2} ${y}L${x2+d*12} ${y+8}" stroke="${cor||'#fff'}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; },
-  roda:(x,y,r)=>`<g class="an-roda"><circle cx="${x}" cy="${y}" r="${r}" fill="#171A26"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="#C9D0E0"/><path d="M${x-r*.5} ${y}H${x+r*.5}M${x} ${y-r*.5}V${y+r*.5}" stroke="#6B7390" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r*.15}" fill="#6B7390"/></g>`,
+  roda:(x,y,r,cls)=>`<g class="${cls||'an-roda'}"><circle cx="${x}" cy="${y}" r="${r}" fill="#171A26"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="#C9D0E0"/><path d="M${x-r*.5} ${y}H${x+r*.5}M${x} ${y-r*.5}V${y+r*.5}" stroke="#6B7390" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r*.15}" fill="#6B7390"/></g>`,
   // roda de carreta: cava escura no casco + pneu assentado em cima da pista (nada passa da borda da cena)
   rodaCam:(x)=>`<path d="M${x-18} 122A18 18 0 0 1 ${x+18} 122z" fill="#171A26"/>`+IR_ARTE.roda(x,118,13),
   // carreta: baú branco com faixa laranja, cabine azul com vidro e farol
@@ -313,7 +313,7 @@ const IR_ARTE = {
 function irArteDoca(dir){
   const A = IR_ARTE, entra = dir==='in';
   const truck = A.carretaAberta(292,58,134,64, entra?'in':'out')
-    +A.roda(332,126,10)+A.roda(376,126,10)+A.roda(470,126,10);
+    +A.roda(332,126,10,'an-roda-doca')+A.roda(376,126,10,'an-roda-doca')+A.roda(470,126,10,'an-roda-doca');
   const esteira = [0,-1.6,-3.2].map(d=>`<g class="${entra?'an-esq':'an-dir'}" style="animation-delay:${d}s">${A.caixa(entra?300:150,14,16,13)}</g>`).join('');
   return A.piso()+A.predios()
     // doca: prédio de concreto, porta de rolo, luz de sinalização e faixa de segurança
@@ -331,7 +331,7 @@ const IR_TRANS_SETOR_ARTE = {
   OUT: irArteDoca('out'),
   TRP: `<ellipse cx="400" cy="46" rx="120" ry="70" fill="url(#gaLuz)"/>`
     +`<circle cx="470" cy="30" r="16" fill="#FFE27A"/><circle cx="470" cy="30" r="26" fill="#FFE27A" opacity=".25"/>`
-    +`<g class="an-nuvem">${IR_ARTE.nuvem(150,34,1)}${IR_ARTE.nuvem(330,22,.8)}${IR_ARTE.nuvem(560,40,1.1)}</g>`
+    +`<g class="an-nuvem">${[0,640].map(d=>IR_ARTE.nuvem(150+d,34,1)+IR_ARTE.nuvem(330+d,22,.8)+IR_ARTE.nuvem(560+d,40,1.1)).join('')}</g>`
     +`<path d="M0 122V96q40-26 90-8t110-6q60-8 120 8t200-14v46z" fill="#fff" opacity=".18"/>`
     +`<g opacity=".7">${[-100,60,220,380,540,700].map(x=>`<g class="an-poste">${IR_ARTE.poste(x)}</g>`).join('')}</g>`
     +`<rect x="0" y="122" width="520" height="20" fill="url(#gaPiso)"/><path class="an-dash" d="M0 132H520" stroke="#FFD24A" stroke-width="3" fill="none"/>`
