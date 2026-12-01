@@ -742,9 +742,10 @@ function mapaLocais(){
 function ritmoDiario(){
   var D=S.D, dd=D.dias.slice(-30); if(!dd.length) return '<div class="rgx-ok">Sem RGs</div>';
   var max=Math.max.apply(null,dd.map(function(x){ return x[1]; }))||1, med=D.ritmo;
-  var passo=dd.length>24?3:dd.length>12?2:1, resto=(dd.length-1)%passo;
-  return '<div class="rgx-dias"><div class="rgx-dias-med" style="bottom:calc(22px + '+(med/max*100).toFixed(1)+'% * .78)"></div>'+dd.map(function(x,k){
-    return '<div class="rgx-dia"'+tip(dataBR(x[0]),int(x[1])+' RGs')+'><b>'+int(x[1])+'</b><i style="height:'+(x[1]/max*78).toFixed(1)+'%"></i><span>'+(k%passo===resto?dataBR(x[0]).slice(0,5):'')+'</span></div>';
+  /* todos os dias aparecem: o número do dia e, embaixo, o mês no primeiro dia e quando o mês muda */
+  var rotDia=function(k){ var d=new Date(dd[k][0]), ant=k?new Date(dd[k-1][0]):null; return d2(d.getDate())+((!ant || ant.getMonth()!==d.getMonth()) ? '<small>'+MESES[d.getMonth()]+'</small>' : ''); };
+  return '<div class="rgx-dias"><div class="rgx-dias-med" style="bottom:calc(32px + '+(med/max*100).toFixed(1)+'% * .74)"></div>'+dd.map(function(x,k){
+    return '<div class="rgx-dia"'+tip(dataBR(x[0]),int(x[1])+' RGs')+'><b>'+int(x[1])+'</b><i style="height:'+(x[1]/max*74).toFixed(1)+'%"></i><span>'+rotDia(k)+'</span></div>';
   }).join('')+'</div>';
 }
 /* Operadores: quando a QRY0100 não traz quem criou o RG, mostra quem MOVEU os RGs (QRY0110); sem nenhum dos dois, avisa. */
@@ -1646,7 +1647,10 @@ function painelHtml(){
     var imgs=Array.prototype.slice.call(body.querySelectorAll('img[src]')), seq=Promise.resolve();
     imgs.forEach(function(im){ seq=seq.then(function(){ return urlDataUri(new URL(im.getAttribute('src'),raiz).href).then(function(d){ if(d) im.setAttribute('src',d); }); }); });
     return seq.then(function(){ return Promise.all([ embuteImagensCss(r[1],raiz+'css/'), embuteImagensCss(r[2],raiz+'css/') ]); }).then(function(css){
-      var extra='html.somente-leitura .nav-item[data-tab="importacao"], .nav-item[href="coletor/"], .brand-back, .sidebar-sair, .rgx-rel, [data-act^="exporta"], [data-act$="xlsx"], .nav-section-label:not(:first-child), .zoom-ctrl{ display:none !important; }';
+      var extra='.sidebar, .sidebar-backdrop, .mobile-menu-btn, .rgx-rel, [data-act^="exporta"], [data-act$="xlsx"], .zoom-ctrl{ display:none !important; }'+
+        '.snap-tabs{ display:inline-flex; gap:4px; background:var(--surface2,#EEF0F6); border:1px solid var(--line,#E3E6F0); border-radius:999px; padding:3px; margin-left:auto; margin-right:12px; }'+
+        '.snap-tab{ border:0; background:none; padding:6px 16px; border-radius:999px; font:700 12.5px Inter,Segoe UI,Arial,sans-serif; color:var(--ink-soft,#6B7280); cursor:pointer; }'+
+        '.snap-tab:hover{ color:#FE5000; } .snap-tab.active{ background:#001A72; color:#fff; }';
       var b64=r[6] ? bufB64(r[6]) : null;
       var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/<\//g,'<\\/')+'</script>';
       var codigo=(r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
@@ -1899,7 +1903,7 @@ function vImportacao(){
 var VIEWS={ painel:vPainel, estoque:vEstoque, rgs:vRgs, prod:vProd, movs:vMovs, importacao:vImportacao };
 function render(){
   var t=TABS[S.tab]; $('tabTitle').textContent=t[0]; $('tabSubtitle').textContent=t[1];
-  Array.prototype.forEach.call(document.querySelectorAll('.nav-item[data-tab]'),function(b){ b.classList.toggle('active', b.dataset.tab===S.tab); });
+  Array.prototype.forEach.call(document.querySelectorAll('.nav-item[data-tab],.snap-tab[data-tab]'),function(b){ b.classList.toggle('active', b.dataset.tab===S.tab); });
   var h=(S.ocupado && S.tab!=='importacao') ? '<div class="rv-aviso" style="margin-bottom:14px"><strong>Aguarde.</strong> '+esc(S.ocupado)+'</div>' : '';
   var sc=document.querySelector('.page-scroll'), y=sc?sc.scrollTop:0;
   $('viewRoot').innerHTML=h+VIEWS[S.tab]();
@@ -2094,7 +2098,13 @@ window.rgIniciar=function(){
     var sn=window.RG_SNAPSHOT;
     S.rgs=sn.rgs||[]; S.est=sn.est||null; S.mult=sn.mult||null; S.preco=sn.preco||null; S.hist=sn.hist||[]; S.mov=sn.mov||[]; S.mistos=sn.mistos||[]; S.colMov=sn.colMov||[]; S.stamps={}; S.nuvem={ estado:'ok', msg:'' };
     var lb='Painel de '+dataHoraBR(sn.em)+' · dados congelados', sv=$('sidebarVersao'), rp=$('appRodape'); if(sv) sv.textContent=lb; if(rp) rp.textContent=lb;
-    deriva(); S.anima=true; render(); return;
+    var tb=document.querySelector('.topbar'), tsw=$('themeSwitchBtn');
+    if(tb && !tb.querySelector('.snap-tabs')){
+      var w=document.createElement('div'); w.className='snap-tabs';
+      w.innerHTML='<button type="button" class="snap-tab" data-act="tab" data-tab="painel">Dashboard</button><button type="button" class="snap-tab" data-act="tab" data-tab="prod">Produtividade</button>';
+      tb.insertBefore(w, tsw||null);
+    }
+    S.tab='painel'; deriva(); S.anima=true; render(); return;
   }
   try { window.rgSupa.auth.getSession().then(function(r){ var u=r.data && r.data.session && r.data.session.user; S.user=u&&u.email ? u.email.split('@')[0] : ''; }); } catch(e){}
   /* pede ao navegador para não apagar os dados do site por falta de espaço */

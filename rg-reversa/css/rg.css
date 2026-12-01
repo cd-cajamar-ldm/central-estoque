@@ -558,3 +558,7 @@ button.rv-tile-btn:hover{ background:var(--surface2); }
 .rgx-rosca-leg{ min-width:0; width:100%; flex:none; }
 .rgx-leg-l{ grid-template-columns:11px 1fr auto auto auto; }
 .rgx-leg-l small{ grid-column:auto; text-align:right; min-width:92px; font-variant-numeric:tabular-nums; }
+
+/* Ritmo diário: o número do dia e, embaixo, o mês quando começa ou muda */
+.rgx-dias .rgx-dia span{ height:32px; line-height:14px; text-align:center; }
+.rgx-dias .rgx-dia span small{ display:block; font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); opacity:.85; line-height:12px; }
