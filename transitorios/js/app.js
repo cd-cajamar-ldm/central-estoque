@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v8';
+const IR_APP_VERSION = 'v9';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transNomes:null, transExpandido:null,
@@ -503,14 +503,27 @@ async function irTransBuscarFotoSite(item){
   // verificação (captcha) ou veio outra coisa, é erro — tenta de novo depois.
   if(/perfdrive|captcha/i.test(r.url) || h.indexOf('ldm_products')<0) throw new Error('site indisponível para consulta');
   const m = new RegExp('"erpId":'+item.replace(/\D/g,'')+',[\\s\\S]{0,30000}?"images":\\[("[^\\]]*)\\]').exec(h);
-  if(!m) return '';
-  const f = /"([^"]+)"/.exec(m[1]);
-  return f ? f[1] : '';
+  if(m){ const f = /"([^"]+)"/.exec(m[1]); if(f) return f[1]; }
+  // Não achou pelo código do item: tenta pelo EAN (a busca do site acha o produto
+  // por código de barras) e pega a primeira foto da página de resultado.
+  const info = irItemInfo(item), ean = info && String(info.ean||'').replace(/\D/g,'');
+  if(ean && ean.length>=8){
+    const r2 = await fetch('https://www.lojadomecanico.com.br/busca?q='+ean, {referrerPolicy:'no-referrer'});
+    if(r2.ok){
+      const h2 = await r2.text();
+      if(!/perfdrive|captcha/i.test(r2.url) && h2.indexOf('ldm_products')>=0){
+        const m2 = /"images":\[("[^\]]*)\]/.exec(h2);
+        const f2 = m2 && /"([^"]+)"/.exec(m2[1]);
+        if(f2) return f2[1];
+      }
+    }
+  }
+  return '';
 }
 let IR_TRANS_FOTO_FILA = [], IR_TRANS_FOTO_RODANDO = 0;
 function irTransFotosPedir(itens){
   itens.forEach(i=>{ if(irTransFotoPendente(i) && IR_TRANS_FOTO_FILA.indexOf(i)<0) IR_TRANS_FOTO_FILA.push(i); });
-  while(IR_TRANS_FOTO_RODANDO < 2 && IR_TRANS_FOTO_FILA.length){
+  while(IR_TRANS_FOTO_RODANDO < 4 && IR_TRANS_FOTO_FILA.length){
     const i = IR_TRANS_FOTO_FILA.shift(); IR_TRANS_FOTO_RODANDO++;
     irTransBuscarFotoSite(i).then(f=>{ irTransFotoCarrega()[i] = [f, Date.now()]; irTransFotoGuarda(); if(f) irTransTrocarFoto(i); })
       .catch(()=>{ /* sem acesso ao site agora: tenta de novo na próxima vez que o popup abrir */ })
@@ -533,30 +546,61 @@ function irTransFotoHtml(item){
 }
 // Tela lateral com o detalhe de itens de uma célula — abre ao clicar (ou Enter)
 // e fecha no ✕, no fundo escuro ou com Esc. Elemento único, reaproveitado.
+function irTransCelLinhas(d){
+  irTransGanhoPorLocal(); // garante o mapa de duplicidade por local+item
+  const mi = IR._transGanhoLocalItem || new Map();
+  return d.itens.map(it=>{
+    const info = irItemInfo(it.item) || {};
+    let dq = 0, dv = 0;
+    for(const loc of (d.locais||[])){ const g = mi.get(loc+'|'+irDivNormItem(it.item)); if(g){ dq += g.qtd; dv += g.valor; } }
+    // Não pode passar do que está parado nesta célula.
+    if(dq > it.qtd){ dv = dv * it.qtd / dq; dq = it.qtd; }
+    return {item:it.item, nome:info.descricao||'', ean:String(info.ean||''), qtd:it.qtd, valor:it.valor, dias:it.diasParado, dup:dv};
+  }).sort((a,b)=>b.valor-a.valor);
+}
 function irTransCelAbrir(idx){
   const d = (IR._transTip||[])[idx];
   if(!d || !d.itens || !d.itens.length) return;
   let el = document.getElementById('transDrawer');
   if(!el){ el = document.createElement('div'); el.id = 'transDrawer'; el.className = 'td-drw'; document.body.appendChild(el); }
-  const itens = d.itens.slice().sort((a,b)=>(b.valor||0)-(a.valor||0));
-  irTransFotosPedir(itens.slice(0, 150).map(it=>it.item));
-  const pecas = itens.reduce((t,it)=>t+(it.qtd||0),0), valor = itens.reduce((t,it)=>t+(it.valor||0),0);
-  const linhas = itens.map(it=>{
-    const info = irItemInfo(it.item);
-    const nome = (info && info.descricao) || '';
-    return `<tr><td>${irTransFotoHtml(it.item)}</td><td class="mono">${irEsc(it.item)}</td><td class="td-nome">${irEsc(nome)}</td>
-      <td class="num">${irFmtInt(it.qtd)}</td><td class="num">${irFmtMoney(it.valor)}</td>
-      <td class="num">${irFmtInt(it.diasParado)} d</td></tr>`;
-  }).join('');
+  const L = irTransCelLinhas(d);
+  IR._transDrawerAtual = d;
+  irTransFotosPedir(L.map(x=>x.item));
+  const pecas = L.reduce((t,x)=>t+(x.qtd||0),0), valor = L.reduce((t,x)=>t+(x.valor||0),0), dup = L.reduce((t,x)=>t+(x.dup||0),0);
+  const cor = IR_TRANS_SETOR_COR[d.setor] || '#001A72';
+  const linhas = L.map(x=>`<tr><td>${irTransFotoHtml(x.item)}</td><td class="mono">${irEsc(x.item)}</td><td class="mono">${irEsc(x.ean||'—')}</td><td class="td-nome">${irEsc(x.nome)}</td>
+      <td class="num">${irFmtInt(x.qtd)}</td><td class="num">${irFmtMoney(x.valor)}</td>
+      <td class="num ${x.dup>0?'dup':''}">${x.dup>0?irFmtMoney(x.dup):'—'}</td><td class="num">${irFmtInt(x.dias)} d</td></tr>`).join('');
   el.innerHTML = `<div class="td-ov" onclick="irTransCelFechar()"></div><div class="td-dr" role="dialog" aria-label="Itens da célula">
-    <div class="td-h"><button type="button" onclick="irTransCelFechar()" aria-label="Fechar">✕</button>
-      <span class="mono">${irEsc(d.local || '(vazio)')}</span><b>${irEsc(irTransNome(d.local))}</b><small>Parado há ${irEsc(d.faixa)}</small></div>
+    <div class="td-h" style="background:linear-gradient(105deg,${cor},${cor}D9)"><button type="button" class="td-x" onclick="irTransCelFechar()" aria-label="Fechar">✕</button>
+      <button type="button" class="td-dl" onclick="irTransCelExportar()" title="Baixar HTML" aria-label="Baixar HTML">⬇</button>
+      <span class="mono">${irEsc(d.local || '(vazio)')}</span><b>${irEsc(irTransNome(d.local))}</b><small>${irEsc(IR_TRANS_SETOR_NOME[d.setor]||'')} · Parado há ${irEsc(d.faixa)}</small></div>
     <div class="td-b">
-      <div class="td-k"><div><span>Itens</span><b>${irFmtInt(itens.length)}</b></div><div><span>Peças</span><b>${irFmtInt(pecas)}</b></div><div><span>Valor</span><b>${irFmtMoney(valor)}</b></div></div>
-      <div class="td-tab"><table class="rp-celtip-tab"><thead><tr><th></th><th>Item</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num">Parado</th></tr></thead>
+      <div class="td-k"><div><span>Itens</span><b>${irFmtInt(L.length)}</b></div><div><span>Peças</span><b>${irFmtInt(pecas)}</b></div><div><span>Valor</span><b>${irFmtMoney(valor)}</b></div><div><span>Prov. duplicidade</span><b class="dup">${dup>0?irFmtMoney(dup):'—'}</b></div></div>
+      <div class="td-tab"><table class="rp-celtip-tab"><thead><tr><th></th><th>Item</th><th>EAN</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th><th class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410)">Prov. dupl.</th><th class="num">Parado</th></tr></thead>
       <tbody>${linhas}</tbody></table></div>
     </div></div>`;
   el.classList.add('on');
+}
+function irTransCelExportar(){
+  const d = IR._transDrawerAtual; if(!d) return;
+  const L = irTransCelLinhas(d), cor = IR_TRANS_SETOR_COR[d.setor] || '#001A72';
+  const foto = i=>{ const u = irTransFotoGet(i); return u ? `<img src="${irEsc(IR_TRANS_FOTO_SITE+u)}" width="28" height="28" style="object-fit:contain">` : ''; };
+  const tot = L.reduce((t,x)=>({q:t.q+x.qtd, v:t.v+x.valor, d:t.d+x.dup}),{q:0,v:0,d:0});
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${irEsc(d.local)} ${irEsc(d.faixa)}</title>
+<style>body{font:12px Arial,sans-serif;color:#1D1F2A;margin:20px}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
+table{border-collapse:collapse;width:100%}th{background:${cor};color:#fff;text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase}
+td{padding:3px 8px;border-bottom:1px solid #E4E7EE}.n{text-align:right;white-space:nowrap}.dup{color:#C83812;font-weight:700}tfoot td{font-weight:700;border-top:2px solid ${cor}}</style></head><body>
+<h1>${irEsc(d.local)} — ${irEsc(irTransNome(d.local))} · ${irEsc(IR_TRANS_SETOR_NOME[d.setor]||'')}</h1>
+<p>Parado há ${irEsc(d.faixa)} · ${L.length} itens · gerado em ${new Date().toLocaleString('pt-BR')}</p>
+<table><thead><tr><th></th><th>Item</th><th>EAN</th><th>Descrição</th><th class="n">Peças</th><th class="n">Valor</th><th class="n">Prov. dupl.</th><th class="n">Parado</th></tr></thead><tbody>
+${L.map(x=>`<tr><td>${foto(x.item)}</td><td>${irEsc(x.item)}</td><td>${irEsc(x.ean)}</td><td>${irEsc(x.nome)}</td><td class="n">${irFmtInt(x.qtd)}</td><td class="n">${irFmtMoney(x.valor)}</td><td class="n ${x.dup>0?'dup':''}">${x.dup>0?irFmtMoney(x.dup):'—'}</td><td class="n">${irFmtInt(x.dias)} d</td></tr>`).join('')}
+</tbody><tfoot><tr><td colspan="4">Total</td><td class="n">${irFmtInt(tot.q)}</td><td class="n">${irFmtMoney(tot.v)}</td><td class="n dup">${tot.d>0?irFmtMoney(tot.d):'—'}</td><td></td></tr></tfoot></table></body></html>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
+  a.download = ('transitorio-'+d.local+'-'+d.faixa).replace(/[^\w.-]+/g,'_')+'.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
 function irTransCelFechar(){
   const el = document.getElementById('transDrawer');
@@ -607,7 +651,8 @@ async function irTransCarregarGanhos(){
 // local -> {qtd, valor} do saldo que pertence a item com ganho no ano.
 function irTransGanhoPorLocal(){
   if(IR._transGanhoLocal) return IR._transGanhoLocal;
-  const m = new Map();
+  const m = new Map(), mi = new Map();
+  IR._transGanhoLocalItem = mi;
   const ganhos = IR._transGanhos;
   if(ganhos && ganhos.size && IR._itemInfo){
     // Só endereço de transitório entra no rateio. A ficha da 390 traz TODOS os
@@ -646,6 +691,7 @@ function irTransGanhoPorLocal(){
         if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
         const g = m.get(l.local);
         g.qtd += q; g.valor += q * preco;
+        mi.set(l.local+'|'+irDivNormItem(item), {qtd:q, valor:q*preco});
       }
     }
   }
@@ -1023,7 +1069,7 @@ function irTransPainelSetorReport(g, classe){
           if(!p.cel[l]) return `<td class="num">0</td>`;
           let tip = '';
           if(interativo && p.itensFaixa && p.itensFaixa[l] && p.itensFaixa[l].length){
-            const idx = IR._transTip.push({local:p.x1, faixa:l, itens:p.itensFaixa[l]}) - 1;
+            const idx = IR._transTip.push({local:p.x1, faixa:l, itens:p.itensFaixa[l], locais:p.locais.map(x=>x.local), setor:g.setor}) - 1;
             tip = ` tabindex="0" role="button" title="Clique para ver os itens" onclick="irTransCelAbrir(${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();irTransCelAbrir(${idx});}"`;
           }
           return `<td class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}${tip?' rp-cel-tip':''}"${tip}>${
