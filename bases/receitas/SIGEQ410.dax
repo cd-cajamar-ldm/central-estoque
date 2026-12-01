@@ -1,0 +1,38 @@
+// SIGEQ410 (QRY410) — Perdas e ganhos (NET) — ARQUIVO ÚNICO — origem: fluxo "410, 160, 150"
+// Salvar como: SIGEQ410.csv  (o Almoxarifado reconhece pelo nome e o Inventário
+// Rotativo lê sozinho; os anos anteriores que já estão no app continuam lá).
+//
+// RECORTE (decidido em 01/12/2026) — é só o que o Net usa:
+//   • ano atual inteiro (o arquivo substitui o ano todo no app);
+//   • só o CD Cajamar (FIlial = 2);
+//   • só Lógica 301 (Perda por Inventário) e 302 (Localização Inventário WMS).
+// Com isso fica em ~2,7 mil linhas por mês (~33 mil no ano, ~500 mil células):
+// cabe numa receita só, abaixo dos limites de 100 mil linhas e ~1 milhão de células.
+//
+// ⚠️ A confirmar no fluxo: o nome "FIlial" (com I maiúsculo, igual à extração manual)
+// e se "Logica" vem como número. Se Logica vier como texto, troque { 301, 302 } por
+// { "301", "302" }. Para trazer o fornecedor, acrescente a linha
+//   "Nome Forncedor", COALESCE('SIGEQ410'[Nome Forncedor], ""),
+// depois de confirmar o nome da coluna no fluxo.
+EVALUATE
+SELECTCOLUMNS(
+    FILTER('SIGEQ410',
+        YEAR('SIGEQ410'[Dt.Mov.]) = YEAR(TODAY())
+        && 'SIGEQ410'[FIlial] = 2
+        && 'SIGEQ410'[Logica] IN { 301, 302 }),
+    "Item", COALESCE('SIGEQ410'[Item], ""),
+    "Nome", COALESCE('SIGEQ410'[Nome], ""),
+    "Dt.Mov.", FORMAT('SIGEQ410'[Dt.Mov.], "yyyy-mm-dd hh:nn:ss"),
+    "Quantidade", COALESCE('SIGEQ410'[Quantidade], ""),
+    "Sentido", COALESCE('SIGEQ410'[Sentido], ""),
+    "Vl.Mov.", COALESCE('SIGEQ410'[Vl.Mov.], ""),
+    "Id Deposito", COALESCE('SIGEQ410'[Id Deposito], ""),
+    "Observacao WMS", COALESCE('SIGEQ410'[Observacao WMS], ""),
+    "Observacao", COALESCE('SIGEQ410'[Observacao], ""),
+    "Nome Depto", COALESCE('SIGEQ410'[Nome Depto], ""),
+    "Logica", COALESCE('SIGEQ410'[Logica], ""),
+    "Id Depto", COALESCE('SIGEQ410'[Id Depto], ""),
+    "Num Doc", COALESCE('SIGEQ410'[Num Doc], ""),
+    "Usuário", COALESCE('SIGEQ410'[Usuário], ""),
+    "Data/Hora", FORMAT('SIGEQ410'[Data/Hora], "yyyy-mm-dd hh:nn:ss")
+)

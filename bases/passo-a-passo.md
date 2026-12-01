@@ -26,7 +26,7 @@ As duas origens entram **no mesmo modelo**. A meta é migrar tudo para o Snowfla
 1. No **SharePoint** (ou no OneDrive da empresa), crie a pasta **`Central de Estoque`** e, dentro dela, duas pastas:
    - **`Receitas`**: onde ficam as receitas (arquivos `.dax`);
    - **`Bases`**: onde o Power Automate salva os relatórios prontos.
-2. Copie para a pasta **`Receitas`** **todos** os arquivos da pasta [`receitas/`](receitas/) da Central (hoje são 12: QRY0390 em 3 partes, QRY0160 em 5 partes, SIGEQ278 em 3 partes e ZBIQ0051).
+2. Copie para a pasta **`Receitas`** **todos** os arquivos da pasta [`receitas/`](receitas/) da Central (hoje são 13: QRY0390 em 3 partes, QRY0160 em 5 partes, SIGEQ278 em 3 partes, ZBIQ0051 e SIGEQ410).
 3. Na pasta **`Bases`**, clique em **Sincronizar** (ou **Adicionar atalho a Meus arquivos**) para que ela apareça no Explorador de Arquivos do computador.
 4. No Explorador de Arquivos, clique com o botão direito na pasta **`Bases`** → **Sempre manter neste dispositivo**.
    - Sem isso, os arquivos ficam "só na nuvem" e o app não consegue ler.

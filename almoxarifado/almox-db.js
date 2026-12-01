@@ -53,7 +53,7 @@
     { id:'ZBIQ0051', nome:'Item pai × componente (kits)', fonte:'fluxo', ritmo:'auto',
       codigo:/ZBIQ0*51(?!\d)/i,
       apps:['inventario','transitorios','multiplos'] },
-    { id:'QRY410', nome:'Movimentações (NET)', fonte:'snowflake', ritmo:'manual',
+    { id:'QRY410', nome:'Movimentações (NET)', fonte:'fluxo', ritmo:'diario',
       codigo:/(QRY|SIGEQ)0*410(?!\d)/i, apelido:/livro\s*fiscal|\bnet\b/i,
       apps:['inventario','transitorios'] },
     { id:'QRY0843', nome:'Contagens do inventário', fonte:'manual', ritmo:'manual',

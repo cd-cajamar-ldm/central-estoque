@@ -16,7 +16,7 @@ Todas vêm dos fluxos de dados do workspace **Operação CD Cajamar**.
 | QRY0843 | 11.645 | Inventário Rotativo | 🔴 **Não serve:** a do fluxo está incompleta (ver abaixo). Continua manual |
 | SIGEQ278 | 238.253 | Inventário Rotativo, Transitórios, Múltiplos Descasados, Equalização | ✅ Pronta (3 partes) |
 | ZBIQ0051 | 3.475 | Inventário Rotativo, Transitórios, Múltiplos Descasados | ✅ Pronta |
-| SIGEQ410 | 2.657.098 (já com filtro de ano) | Inventário Rotativo, Transitórios | 🔴 Grande demais: falta decidir o recorte |
+| SIGEQ410 | 2.657.098 (já com filtro de ano) → ~33 mil com o recorte | Inventário Rotativo, Transitórios | ✅ Pronta (1 arquivo, recorte: ano atual + CD Cajamar + Lógica 301/302) |
 | QRY0114 | 166.633 | Auditoria | ⏳ Depois (o app Auditoria ainda não lê pasta) |
 | QRY0845 | 617.269 | Auditoria | 🔴 Grande demais: falta decidir o recorte |
 | QRY0139 | 764.787 | A definir | 🔴 Grande demais: falta decidir o recorte |
@@ -34,7 +34,7 @@ A **Base Congelada** continua manual (planilha feita à mão).
 |---|---|---|---|---|---|
 | **QRY0390** | Estoque por endereço | **Snowflake** `LDM_DW.FATOS_LOGISTICA.QRY0390`, pelo conector Snowflake do Power BI (antes: fluxo "180, 163, 390, 193 ETR") | A cada atualização do modelo | 🟢 Automático | `QRY0390_parte1.csv`, `QRY0390_parte2.csv`, `QRY0390_parte3.csv` |
 | **QRY0160** | Tempo parado no endereço (pendência de movimentação) | Fluxo de dados **"410, 160, 150"**, tabela `QRY0160` | 1x de madrugada, sem próxima agendada | 🟢 Automático | `QRY0160_parte1.csv` … `QRY0160_parte5.csv` |
-| **QRY410** | Perdas e ganhos (NET) | Fluxo de dados **"410, 160, 150"**, tabela `SIGEQ410` | 1x de madrugada, sem próxima agendada | ⚠️ Em análise (7 milhões de linhas) | Manual por enquanto |
+| **QRY410** | Perdas e ganhos (NET) | Fluxo de dados **"410, 160, 150"**, tabela `SIGEQ410` | 1x de madrugada, sem próxima agendada | 🟢 Automático (recorte: ano atual, CD Cajamar, Lógica 301/302) | `SIGEQ410.csv` |
 | **QRY0843** | Contagens do ciclo | Não está em fluxo de dados | — | 🟡 Manual | Como hoje |
 | **SIGEQ278** | Custo dos itens | Não está em fluxo de dados | — | 🟡 Manual | Como hoje |
 | **ZBIQ0051** | Item pai × componente (kits) | Não está em fluxo de dados | — | 🟡 Manual | Como hoje |
@@ -44,9 +44,9 @@ A **Base Congelada** continua manual (planilha feita à mão).
 
 O Power BI entrega no máximo cerca de **1 milhão de células por consulta** (linhas × colunas) e 100 mil linhas. Contagem de 03/11/2026: QRY0390 com 98.527 linhas e 13 colunas (~1,3 milhão de células) e QRY0160 com 147.606 linhas. Por isso as duas são pedidas em **3 partes**, separadas pelo código do item. O app reconhece os arquivos `_parte1`, `_parte2`… da mesma pasta e **junta sozinho** antes de importar.
 
-### Por que a QRY410 ainda não é automática
+### Recorte da QRY410 (automática desde 01/12/2026)
 
-No fluxo de dados ela se chama `SIGEQ410` e tem **7.093.783 linhas** (todos os anos e filiais). Isso é grande demais para o Power Automate, que entrega no máximo 100 mil linhas por consulta. A consulta [`CONTAGEM_SIGEQ410.dax`](conferencias/CONTAGEM_SIGEQ410.dax) mostra quantas linhas são de cada filial e ano, para decidir o recorte. As receitas `SIGEQ410_parte*.dax` ficam em [`receitas-em-preparo/`](receitas-em-preparo/) até essa decisão.
+No fluxo de dados ela se chama `SIGEQ410` e tem **7.093.783 linhas** (todos os anos e filiais), grande demais para o Power Automate (máximo de 100 mil linhas por consulta). O Net só usa a Lógica 301 (Perda por Inventário) e 302 (Localização Inventário WMS) do CD Cajamar, então a receita [`receitas/SIGEQ410.dax`](receitas/SIGEQ410.dax) pede só isso, do ano atual: cerca de 2,7 mil linhas por mês (novembro/2026 teve 2.649), ~33 mil no ano, num arquivo só. A consulta [`CONTAGEM_SIGEQ410.dax`](conferencias/CONTAGEM_SIGEQ410.dax) continua servindo para conferir o tamanho.
 
 Colunas da SIGEQ410 que o app usa (as outras podem ser removidas no Power Query): Item, Nome, Dt.Mov., Quantidade, Sentido, Vl.Mov., Id Deposito, Observacao WMS, Observacao, Nome Depto, Logica, Id Depto, Num Doc, Usuário, Data/Hora.
 
