@@ -13,13 +13,14 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v16';
+const IR_APP_VERSION = 'v19';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
   transEmail:null, transEmailAberto:false, transHistorico:null, _transSnapDia:null,
   div410Cache:null, _itemInfo:null, _itemInfoLoading:false,
   est390Ficha:null, est390File:null, est390Processing:false, est390Progress:{stage:'', pct:0},
+  q14:null, _q14Ids:null, q14File:null, q14Processing:false,
   est160File:null, est160Processing:false, est160Progress:{stage:'', pct:0},
   net410File:null, net410Processing:false, net410Progress:{stage:'', pct:0},
   net410Anos:[], net410AnoSel:null, net410Data:null,
@@ -247,10 +248,10 @@ function irCloseSidebarMobile(){
 // IGN não é setor: é o endereço que não conta como transitório (expedição em uso,
 // picking, área operacional normal). Fica visível num painel próprio pra ninguém
 // achar que o número sumiu, mas fora do total.
-const IR_TRANS_SETORES = ['TSF','C.E','INB','OUT','TRP','REV','IGN'];
+const IR_TRANS_SETORES = ['TSF','C.E','INB','OUT','TRP','REV','TRN','IGN'];
 const IR_TRANS_SETOR_NOME = {
   'C.E':'Controle de Estoque', INB:'Inbound', OUT:'Outbound',
-  TRP:'Transporte', REV:'Reversa', TSF:'Transferência', IGN:'Desconsiderado'
+  TRP:'Transporte', REV:'Reversa', TSF:'Transferência', TRN:'Transitório', IGN:'Desconsiderado'
 };
 // Só pro boletim (barra de cor ao lado do nome do setor) — a tela usa o azul/
 // laranja de marca pra tudo, mas o boletim precisa diferenciar setor por cor
@@ -315,9 +316,10 @@ const IR_TRANS_SETOR_ARTE = {
     +[0,-1.4,-2.8].map(d=>`<g class="an-ida" style="animation-delay:${d}s">${IR_ARTE.caixa(160,26,24,18)}</g>`).join('')
     +[0,-1.4,-2.8].map(d=>`<g class="an-volta" style="animation-delay:${d}s">${IR_ARTE.caixa(340,70,24,18)}</g>`).join('')
 };
+IR_TRANS_SETOR_ARTE.TRN = IR_TRANS_SETOR_ARTE.TSF; // setor genérico "Transitório" usa a cena de transferência
 const IR_TRANS_SETOR_COR = {
   'C.E':'#001A72', INB:'#2E6F9E', OUT:'#B3261E',
-  TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6'
+  TRP:'#1F8A52', REV:'#B8860B', TSF:'#6B4EA6', TRN:'#0F6E8C'
 };
 /* O setor dono do endereço vem da CLASSE LOCAL do WMS: TSF, C.E, INB, OUT, TRP e
    REV são os códigos que a operação cadastra. Endereço novo com a classe certa
@@ -340,12 +342,33 @@ function irTransClasseChave(c){
   const k = String(c||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
   return k || '_SEM';
 }
+/* QRY0014: o Grupo Classe TRANS diz quais endereços são transitórios. Com ela
+   carregada, tudo que não é TRAN fica fora dos transitórios (é armazenagem,
+   picking, etc.), qualquer que seja a classe local. Sem ela, vale a regra antiga. */
+function irTransCarregaQ14(q){
+  IR.q14 = q || null;
+  IR._q14Ref = null;
+  IR._q14Ids = q && q.ids && q.ids.length ? new Set(q.ids.map(String)) : null;
+  IR._transGanhoLocal = null;
+}
+// A QRY0014 só vale se casar com o estoque: se nenhum endereço da 390 aparece nela
+// (ID diferente, arquivo errado), ignora o filtro em vez de esvaziar o dash.
+function irTransQ14Ativa(){
+  if(!IR._q14Ids || !IR.est390Locais) return false;
+  if(IR._q14Ref !== IR.est390Locais){
+    IR._q14Ref = IR.est390Locais;
+    IR._q14Casa = IR.est390Locais.some(l=>IR._q14Ids.has(String(l.local)));
+  }
+  return IR._q14Casa;
+}
 function irTransSetorDe(l){
+  if(IR._q14Ids && irTransQ14Ativa() && !IR._q14Ids.has(String(l.local))) return 'COLETA';
   const cfg = (IR.transClasses||{})[irTransClasseChave(l.clal)];
   if(cfg){
     if(cfg.coleta) return 'COLETA';
     if(cfg.setor) return cfg.setor;
   }
+  if(irTransClasseChave(l.clal)==='TRANS') return 'TRN'; // classe TRANS do WMS = transitório
   const clal = IR_TRANS_CLASSE_MAPA[String(l.clal||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase()];
   if(clal) return clal;
   // Sem classe cadastrada não há setor. O palpite por prefixo saiu: ele colocava
@@ -1001,9 +1024,9 @@ function irRenderTransitorios(){
       "irAutoAlmox(true)", '⟳ Buscar no Almoxarifado');
   }
   const c = irTransCalc();
+  irTransSnapshotSeNecessario(c, c.lista.filter(g=>g.setor && g.setor!=='IGN')); // um ponto por dia no histórico
   const m = IR.est390Meta || {};
   const logs = irTransLogsPresentes();
-  const naoClass = c.lista.find(g=>!g.setor);
   return `
     <div class="ofe-head" style="margin-bottom:4px;">
       <h3 style="margin:0;">Transitórios</h3>
@@ -1011,10 +1034,6 @@ function irRenderTransitorios(){
     </div>
     ${irRenderTransEmailForm()}
     ${irTransBoletimHtml('rp-tela')}
-    ${naoClass ? `<div class="panel"><div class="ofe-head">
-      <h3>Não classificado</h3>
-      <span class="field-hint">${irFmtMoney(naoClass.valor)} · ${irFmtInt(naoClass.locais.length)} endereços · ${irFmtInt(naoClass.prefixos.size)} transitórios</span>
-    </div>${irTransTabelaPrefixos(naoClass)}</div>` : ''}
   `;
 }
 /* Uma tabela por setor, no formato do relatório de pendência: uma linha por
@@ -1191,35 +1210,6 @@ function irTransPainelSetorReport(g, classe){
       </tr></tfoot>
     </table></div>
   </div>`;
-}
-/* Os prefixos sem setor, com o botão de classificar em cada linha. É por aqui que
-   o mapa vai sendo corrigido, sem menu de configuração separado. */
-function irTransTabelaPrefixos(g){
-  const porPrefixo = new Map();
-  for(const l of g.locais){
-    const chave = irTransChave(l);
-    if(!porPrefixo.has(chave)) porPrefixo.set(chave, {x1:chave, prefixo:l.x1, valor:0, qtd:0, n:0, ex:l.desc, clal:new Set()});
-    const p = porPrefixo.get(chave); p.valor += l.valor; p.qtd += l.qtd; p.n++;
-    if(l.clal) p.clal.add(l.clal);
-  }
-  const lista = Array.from(porPrefixo.values()).sort((a,b)=>b.valor-a.valor);
-  return `<div class="table-wrap"><div class="table-scroll" style="max-height:420px;">
-    <table class="conc-table">
-      <thead><tr><th>Local transitório</th><th>Exemplo</th><th>Classe no WMS</th><th class="num">Endereços</th><th class="num">Peças</th><th class="num">Valor</th><th>Setor</th></tr></thead>
-      <tbody>${lista.map(p=>`<tr>
-        <td class="mono">${irEsc(p.x1||'(vazio)')}</td>
-        <td>${irEsc(p.ex||'')}</td>
-        <td class="mono">${irEsc(Array.from(p.clal||[]).join(', ') || '—')}</td>
-        <td class="mono">${irFmtInt(p.n)}</td>
-        <td class="mono">${irFmtInt(p.qtd)}</td>
-        <td class="mono">${irFmtMoney(p.valor)}</td>
-        <td><select onchange="irTransSetPrefixo('${irEsc(p.prefixo||p.x1)}', this.value)">
-          <option value="">—</option>
-          ${IR_TRANS_SETORES.map(x=>`<option value="${x}">${irEsc(IR_TRANS_SETOR_NOME[x]||x)}</option>`).join('')}
-        </select></td>
-      </tr>`).join('')}</tbody>
-    </table>
-  </div></div>`;
 }
 /* Boletim em imagem pros gestores: é o MESMO painel da tela, reaproveitado por
    setor, e não uma segunda montagem parecida. Duas montagens é como o boletim
@@ -1430,13 +1420,6 @@ function irTransSvgHistorico(historico, campo, cor){
     ${dots}${labels}
   </svg>`;
 }
-/* Em branco de propósito: o conteúdo antigo (cartões, ranking, risco de perda,
-   gráfico de evolução) foi apagado a pedido do usuário pra reconstruir o
-   painel do zero, peça por peça, com o layout aprovado. Até lá, só o título. */
-function irRenderTransIndicadores(){
-  return `<div class="ofe-head"><h3>Indicadores</h3>
-    <span class="field-hint">Em construção — layout sendo refeito do zero.</span></div>`;
-}
 /* Layout único do relatório: o boletim por e-mail e a tela do app usam esta mesma
    montagem (hero com KPIs, locais ofensores, um bloco por setor). `classe` troca só
    a largura: rp-page-wide é a folha fixa da imagem; rp-tela se adapta à janela. */
@@ -1558,6 +1541,28 @@ function irUpdateProgressUI390(){
 function irOnFile160(f){ if(!f) return; IR.est160File = f; irRenderView(); }
 function irOnDropFile160(e){ e.preventDefault(); const f = e.dataTransfer.files[0]; if(f) irOnFile160(f); }
 function irRemoveFile160(){ IR.est160File = null; irRenderView(); }
+function irProcessar14(){
+  if(IR.q14Processing || !IR.q14File) return Promise.resolve(false);
+  IR.q14Processing = true;
+  return IR.q14File.arrayBuffer().then(buf=>new Promise(resolve=>{
+    const worker = irNovoWorker();
+    worker.onmessage = async ev=>{
+      const msg = ev.data;
+      if(msg.type==='error14'){
+        IR.q14Processing = false; worker.terminate();
+        irShowToast('Erro na QRY0014: '+msg.message, true); resolve(false);
+      } else if(msg.type==='done14'){
+        if(window.LDM_NUVEM) LDM_NUVEM.marcar();
+        IR.q14Processing = false; worker.terminate();
+        irTransCarregaQ14(await irGetConfig('transitorio-q14'));
+        IR.q14File = null; IR._transGanhos = null;
+        irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRANS) na QRY0014.');
+        irRenderView(); resolve(true);
+      }
+    };
+    worker.postMessage({type:'process14', buf14:buf}, [buf]);
+  })).catch(err=>{ IR.q14Processing = false; irShowToast('Erro na QRY0014: '+err.message, true); return false; });
+}
 function irProcessar160(){
   if(IR.est160Processing || !IR.est160File) return Promise.resolve(false);
   IR.est160Processing = true; IR.est160Progress = {stage:'Lendo arquivo...', pct:0};
@@ -1713,6 +1718,8 @@ function irRenderBasesAvulsas(){
    config 'transitorio-almox', que vai para a nuvem com as outras configs.
    Quem só visualiza não importa nada. */
 const IR_ALMOX = [
+  // QRY0014 vem primeiro: diz quais endereços são transitórios (grupo TRAN).
+  {id:'QRY0014', set:f=>{ IR.q14File = f; }, proc:()=>irProcessar14(), data:()=>IR.q14 && IR.q14.importadoEm},
   {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
   // forcar: reprocessa o MESMO arquivo (mesma data de modificação) uma vez, mesmo
   // sem novidade no Almoxarifado — usado quando o processamento ganhou um dado que
@@ -1724,7 +1731,7 @@ const IR_ALMOX = [
 async function irAutoAlmox(manual){
   const A = window.LDM_ALMOX;
   if(!A || window.LDM_SOMENTE_LEITURA || IR.almoxRodando || IR.initErro) return;
-  if(IR.est390Processing || IR.est160Processing || IR.net410Processing) return;
+  if(IR.est390Processing || IR.est160Processing || IR.net410Processing || IR.q14Processing) return;
   if(!manual && window.LDM_NUVEM && LDM_NUVEM.ocupado && LDM_NUVEM.ocupado()) return;
   IR.almoxRodando = true; if(manual) irRenderView();
   let feitos = 0;
@@ -1839,6 +1846,7 @@ async function irInit(){
     IR.transSetores = await irSeedTransSetoresIfEmpty();
     IR.transNomes = await irGetConfig('transitorio-nomes') || {};
     IR.transClasses = await irGetConfig('transitorio-classes') || {};
+    irTransCarregaQ14(await irGetConfig('transitorio-q14'));
     IR.transEmail = await irGetConfig('transitorio-email');
     IR.est390Ficha = await irGetConfig('estoque390-ficha');
     IR.transHistorico = await irGetTransHistoricoTodos();

@@ -106,6 +106,13 @@ const ALIAS_160 = {
   operador: ['Operador'], dataMovimento: ['Data Movimento'], dataLimite: ['Data Limite'],
   numEstoque: ['Num. Estoque','Num Estoque']
 };
+// QRY0014 (Fluxo): cadastro de endereços. O "Grupo Classe" TRAN é o que diz que o
+// endereço é transitório — é a regra que vale, acima da classe local.
+const ALIAS_14 = {
+  id: ['Id Local','ID_LOCAL','Local'], desc: ['Descrição','Descricao'],
+  grupo: ['Grupo Classe'], clal: ['Classe Local'], estado: ['Estado'],
+  qtd: ['Qtd Peças','Qtd Pecas'], itens: ['Qtd Itens']
+};
 const ALIAS_410 = {
   item: ['Item'], nomeItem: ['Nome'], dtMov: ['Dt.Mov.','Dt Mov','Data Mov'],
   quantidade: ['Quantidade'], sentido: ['Sentido'], vlMov: ['Vl.Mov.','Vl Mov'],
@@ -244,6 +251,33 @@ async function runPipeline390({buf390}){
   });
   post('progress', {stage:'Concluído.', pct:100});
   self.postMessage({type:'done390', locais: linhas.length, itens: porItem.size, valorTotal, pecasTotal});
+}
+// Grupos Classe da QRY0014 que valem como transitório. Por enquanto só TRANS — o
+// grupo TRAN (outro cadastro) fica de fora até alguém pedir; é só acrescentar aqui.
+const GRUPOS_TRANSITORIO = ['TRANS'];
+async function runPipeline14({buf14}){
+  post('progress', {stage:'Lendo QRY0014...', pct:10});
+  const wb = XLSX.read(buf14, {type:'array', cellDates:true});
+  const rows = sheetToRows(wb);
+  if(!rows.length) throw new Error('QRY0014: planilha vazia.');
+  const r = buildAliasResolver(Object.keys(rows[0]), ALIAS_14);
+  validateColumns(r, ['id','grupo'], 'QRY0014');
+  const grupos = {}, ids = [];
+  let ocupados = 0, pecas = 0;
+  for(const row of rows){
+    const g = String(getVal(row, r.grupo) ?? '').trim().toUpperCase();
+    grupos[g] = (grupos[g]||0) + 1;
+    if(GRUPOS_TRANSITORIO.indexOf(g) < 0) continue;
+    const id = irNormItemKey(getVal(row, r.id));
+    if(!id) continue;
+    ids.push(id);
+    const q = parseNumber(getVal(row, r.qtd))||0;
+    if(q>0){ ocupados++; pecas += q; }
+  }
+  if(!ids.length) throw new Error('QRY0014: nenhum endereço do grupo '+GRUPOS_TRANSITORIO.join('/')+'.');
+  await irSetConfig('transitorio-q14', {importadoEm:new Date().toISOString(), total:rows.length, grupos, grupoUsado:GRUPOS_TRANSITORIO, ids, ocupados, pecas});
+  post('progress', {stage:'Concluído.', pct:100});
+  self.postMessage({type:'done14', tran:ids.length, total:rows.length});
 }
 async function runPipeline160({buf160}){
   post('progress', {stage:'Lendo QRY0160...', pct:5});
@@ -504,6 +538,9 @@ self.onmessage = async (e)=>{
   } else if(msg.type === 'process160'){
     try{ await runPipeline160(msg); }
     catch(err){ self.postMessage({type:'error160', message: err.message||String(err)}); }
+  } else if(msg.type === 'process14'){
+    try{ await runPipeline14(msg); }
+    catch(err){ self.postMessage({type:'error14', message: err.message||String(err)}); }
   } else if(msg.type === 'process410'){
     try{ await runPipeline410(msg); }
     catch(err){ self.postMessage({type:'error410', message: err.message||String(err)}); }
