@@ -905,6 +905,29 @@ function relatorioHtml(){
       '<text x="'+(X+bw*.35).toFixed(1)+'" y="'+(H+14)+'" font-size="9" text-anchor="middle" fill="#6B7280">'+dataBR(x[0]).slice(0,5)+'</text>'+
       (dd.length<=16 ? '<text x="'+(X+bw*.35).toFixed(1)+'" y="'+Math.max(10,H-h-4).toFixed(1)+'" font-size="9" text-anchor="middle" fill="#001A72" font-weight="700">'+int(x[1])+'</text>' : '');
   }).join('')+'</svg>' : '<p class="m">Sem RGs no período.</p>';
+  /* produtividade da equipe (QRY0110): números do período e tempo parado do último dia com movimentação */
+  var prodSec='';
+  if(S.mov.length){
+    var pr=produtividade(), prRP=rangePer(), prIt=itensMov(), prDia=Math.max.apply(null,prIt.map(function(x){ return x.t; }));
+    var prE=eventosDia('mov',prDia), prAte=1440, prLm=S.mov[S.mov.length-1].t;
+    if(soDia(prLm)===prDia){ var prD=new Date(prLm); prAte=prD.getHours()*60+prD.getMinutes()+1; }
+    var prP=calculaPausas(prE,prAte,S.pLim), prMaior=prP.pausas.slice().sort(function(a,b){ return b.min-a.min; })[0]||null;
+    prodSec='<section><h2>Produtividade da equipe · '+esc(prRP.rot)+'</h2><div class="g" style="margin:0 0 8px">'+
+      kpi('Movimentações',int(pr.n),int(pr.nDias)+' dias · média '+int(pr.media)+'/dia')+
+      kpi('RGs por hora',int(pr.porHora),'horas bipando')+
+      kpi('Na fila da triagem',int(pr.fila),pr.filaMax!=null?'mais antigo '+int(pr.filaMax)+' d':'sem fila','#001A72')+
+      kpi('Até armazenar',pr.leadMed!=null?int(pr.leadMed)+' d':'—','mediana desde a criação do RG')+
+      kpi('Retrabalho',pct(pr.fora.length,pr.n),int(pr.fora.length)+' mov. de RG já armazenado',pr.fora.length?'#C83812':'#1F8A52')+
+      (S.D.vu?kpi('Valor movimentado',reaisC(pr.valor),'custo dos RGs movidos'):'')+
+      '</div><h2 style="margin-top:14px">Tempo parado · movimentação · '+DIAS_SEM[new Date(prDia).getDay()]+' '+dm(prDia)+'</h2><div class="g" style="margin:0 0 8px">'+
+      kpi('Tempo parado',prP.pausas.length?fmtMin(prP.parado):'0 min',pct(prP.parado,prP.consid,0)+' do horário',prP.parado?'#C83812':'#1F8A52')+
+      kpi('Maior pausa',prMaior?fmtMin(prMaior.min):'—',prMaior?hm(prMaior.ini)+' às '+hm(prMaior.fim):'nenhuma')+
+      kpi('Pausas',int(prP.pausas.length),'acima de '+S.pLim+' min')+
+      kpi('Produzindo',fmtMin(prP.prod),pct(prP.prod,prP.consid,0)+' do horário','#1F8A52')+
+      '</div>'+
+      (pr.ops.length?tab(['Operador','Movimentações','Média/dia','RGs/hora'],pr.ops.slice(0,6).map(function(o){ return [esc(operNome(o.op)),int(o.n),int(o.media),int(o.porHora)]; })):'')+
+      '</section>';
+  }
   var totF=D.faixas.reduce(function(a,b){ return a+b; },0)||1;
   var faixas=tab(['Idade do estoque sem RG','Unidades','%'], FAIXAS.map(function(f,i){ return ['<span class="dot" style="background:'+f[3]+'"></span>'+f[2], int(D.faixas[i]), pct(D.faixas[i],totF)]; }));
   var ops=tab(['Operador','RGs','Por dia'], D.ops.slice(0,8).map(function(o){ return [esc(operNome(o.oper)), int(o.n), int(o.media)]; }));
@@ -925,10 +948,11 @@ function relatorioHtml(){
       kpi('Locais mistos', int(L.misto), int(L.unMisto)+' un sem RG misturadas', L.misto?'#C83812':'#1F8A52')+
       kpi('Locais sem RG', int(L.sem), pct(L.sem,L.total)+' dos locais')+
     '</div></section>'+
+    prodSec+
     '<section><h2>RGs gerados por dia (últimos 30 dias com geração)</h2>'+svg+'<p class="m">Média recente: '+int(D.ritmo)+' RGs/dia · '+int(D.porPessoa)+' por pessoa/dia</p></section>'+
     '<div class="c2"><section><h2>Idade do estoque sem RG</h2>'+faixas+'</section><section><h2>Operadores</h2>'+ops+'</section></div>'+
     '<div class="c2" style="margin-top:12px"><section><h2>Itens com mais unidades sem RG</h2>'+top+'</section><section><h2>Classificação das peças</h2>'+cls+'</section></div>'+
-    '<footer>RG Reversa · Central LDM · gerado automaticamente a partir dos relatórios QRY0100 e QRY0390</footer></div></body></html>';
+    '<footer>RG Reversa · Central LDM · gerado automaticamente a partir dos relatórios QRY0100, QRY0110 e QRY0390</footer></div></body></html>';
 }
 function baixaRelatorio(){
   if(!S.est) return toast('Importe os relatórios antes de gerar o relatório.', true);
