@@ -1742,3 +1742,14 @@ table.bt-table tfoot td{
   .dx-hero-tit h2{ font-size:24px; }
 }
 .av-almox{ margin:-4px 0 12px; font-size:12px; color:var(--ink-soft); }
+
+/* Aba Classes do WMS */
+.cl-table td, .cl-table th{ padding:6px 9px; }
+.cl-table td.cl-chk label{ display:inline-flex; align-items:center; gap:6px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.cl-table td.cl-chk input{ width:18px; height:18px; accent-color:var(--orange); cursor:pointer; }
+.cl-table tr.cl-lin-coleta{ background:rgba(0,26,114,.05); }
+.cl-table select{ min-width:190px; }
+.cl-tag{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:11.5px; font-weight:700; white-space:nowrap; }
+.cl-coleta{ background:#E3E8F7; color:#001A72; }
+.cl-trans{ background:#E4F3EA; color:#1F8A52; }
+.cl-pend{ background:#FFE9DD; color:#C25A1E; }

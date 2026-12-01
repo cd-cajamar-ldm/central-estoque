@@ -13,10 +13,10 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v13';
+const IR_APP_VERSION = 'v14';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
-  transSetores:null, transNomes:null, transExpandido:null,
+  transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
   transEmail:null, transEmailAberto:false, transHistorico:null, _transSnapDia:null,
   div410Cache:null, _itemInfo:null, _itemInfoLoading:false,
   est390Ficha:null, est390File:null, est390Processing:false, est390Progress:{stage:'', pct:0},
@@ -283,7 +283,19 @@ const IR_TRANS_SETOR_COR = {
 const IR_TRANS_CLASSE_MAPA = IR_TRANS_SETORES.reduce((m,s)=>{
   m[s.replace(/[^A-Z0-9]/gi,'').toUpperCase()] = s; return m;
 }, {});
+/* Classes do WMS que o usuário já decidiu (aba "Classes do WMS"): cada classe é
+   marcada como "de coleta" (fica fora dos transitórios) ou aponta um setor. Vale
+   POR CIMA da regra padrão abaixo — é o jeito de corrigir sem mexer no WMS. */
+function irTransClasseChave(c){
+  const k = String(c||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+  return k || '_SEM';
+}
 function irTransSetorDe(l){
+  const cfg = (IR.transClasses||{})[irTransClasseChave(l.clal)];
+  if(cfg){
+    if(cfg.coleta) return 'COLETA';
+    if(cfg.setor) return cfg.setor;
+  }
   const clal = IR_TRANS_CLASSE_MAPA[String(l.clal||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase()];
   if(clal) return clal;
   // Sem classe cadastrada não há setor. O palpite por prefixo saiu: ele colocava
@@ -349,6 +361,7 @@ function irTransCalc(){
   for(const l of (IR.est390Locais||[])){
     if(!l.qtd && !l.valor) continue;
     const setor = irTransSetorDe(l);
+    if(setor==='COLETA') continue; // classe de coleta (picking): não é transitório
     if(!grupos.has(setor)) grupos.set(setor, {setor, valor:0, qtd:0, locais:[], prefixos:new Set()});
     const g = grupos.get(setor);
     g.valor += l.valor; g.qtd += l.qtd; g.locais.push(l); g.prefixos.add(irTransChave(l));
@@ -1718,6 +1731,7 @@ async function irAutoAlmox(manual){
 const IR_TELAS = {
   transitorios:['Gestão de Transitórios','Estoque parado fora do picking, por setor responsável.'],
   indicadores:['Indicadores','Setores ofensores, risco de perda e evolução do saldo parado.'],
+  classes:['Classes do WMS','Marque quais classes são de coleta (fora dos transitórios) e a qual setor cada uma pertence.'],
   base:['Base de transitórios','Todos os transitórios, X1 e X2 em colunas — consulta, fora do report.'],
   /* Importação saiu do menu: as bases vêm sozinhas do Almoxarifado (irAutoAlmox). */
 };
@@ -1739,6 +1753,7 @@ function irRenderView(){
   }
   raiz.innerHTML = IR.tela==='importacao' ? irRenderImportacao()
     : IR.tela==='base' ? irRenderBaseTransitorios()
+    : IR.tela==='classes' ? irRenderClassesWms()
     : IR.tela==='indicadores' ? irRenderTransIndicadores()
     : irRenderTransitorios();
 }
@@ -1783,6 +1798,7 @@ async function irInit(){
       'O banco do navegador não respondeu. Feche as outras abas ou janelas do Inventário/Transitórios abertas e atualize esta página.');
     IR.transSetores = await irSeedTransSetoresIfEmpty();
     IR.transNomes = await irGetConfig('transitorio-nomes') || {};
+    IR.transClasses = await irGetConfig('transitorio-classes') || {};
     IR.transEmail = await irGetConfig('transitorio-email');
     IR.est390Ficha = await irGetConfig('estoque390-ficha');
     IR.transHistorico = await irGetTransHistoricoTodos();
