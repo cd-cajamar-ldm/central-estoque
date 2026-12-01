@@ -227,7 +227,10 @@ async function irCarregarEssencial(){
     let pCiclo = null;
     if(IR.ciclos.length){
       IR.cicloAtivo = IR.ciclos.find(c=>irCicloStatus(c)==='aberto') || irCicloMaisNovo(IR.ciclos) || IR.ciclos[0];
-      pCiclo = irLoadCicloData(IR.cicloAtivo.id); // tudo antes do 1º desenho: a tela não se refaz depois
+      // Números reais na hora: o Dashboard desenha com os indicadores (leves); só os
+      // quadros que precisam das contagens (Itens divergentes) se completam no lugar,
+      // sem redesenhar a tela.
+      pCiclo = irLoadCicloData(IR.cicloAtivo.id, {rapido:true});
     }
     const [est390Meta, est390Ficha, boletimEmail, ign, audPrefixos, net410Anos] = await Promise.all([
       irGetEstoqueMeta(), irGetConfig('estoque390-ficha'), irGetConfig('boletim-email'),
@@ -1234,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v332';
+const IR_APP_VERSION = 'v333';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -2695,7 +2698,7 @@ function irItensPorDiaMapa(){
 }
 function irRenderItensDivPorDia(rows, chart){
   const mapa = irItensPorDiaMapa();
-  if(!mapa) return `<div class="panel" id="dxItensDiv"><h3>Itens Divergentes</h3><p class="field-hint">Carregando itens do ciclo...</p></div>`;
+  if(!mapa) return `<div class="panel" id="dxItensDiv"><h3>Itens Divergentes</h3><div class="dx-skel" aria-hidden="true"></div></div>`;
   const comItens = rows.map(r=>({...r, itens:(mapa.get(r.dia)||{}).itens||0, itensTotal:(mapa.get(r.dia)||{}).itensTotal||0}));
   return chart.call(null, 'itens', 'itensTotal', irFmtInt, 'Itens Divergentes', 66, null, comItens).replace('<div class="panel">', '<div class="panel" id="dxItensDiv">');
 }
