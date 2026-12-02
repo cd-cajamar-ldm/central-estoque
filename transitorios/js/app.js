@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v22';
+const IR_APP_VERSION = 'v23';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -842,27 +842,70 @@ function irTransGanhoPorLocal(){
     d.locaisTransitorios = transitorios.size;
     d.fichas390 = IR._itemInfo.size;
     d.comFicha = 0; d.comEndereco = 0; d.comTransitorio = 0;
+    /* O valor a analisar é o dos itens que ESTÃO no local: qtd e valor de cada item
+       saem da própria QRY0160 daquele endereço (itensDia), a mesma base do "Valor"
+       da tabela. Antes o preço vinha da ficha da 390 e a quantidade, do cadastro do
+       item — outra base —, então a duplicidade podia passar do valor do endereço. */
+    const idx = new Map(), valorLocal = new Map();
+    for(const l of (IR.est390Locais||[])){
+      if(!transitorios.has(l.local)) continue;
+      valorLocal.set(l.local, l.valor||0);
+      const id = l.itensDia; if(!id) continue;
+      const acc = new Map();
+      for(const dia in id) for(const it in id[dia]){
+        const v = id[dia][it]; const a = acc.get(it) || {qtd:0, valor:0};
+        a.qtd += v.qtd||0; a.valor += v.valor||0; acc.set(it, a);
+      }
+      acc.forEach((v, it)=>{
+        const k = irDivNormItem(it);
+        if(!idx.has(k)) idx.set(k, []);
+        idx.get(k).push({local:l.local, qtd:v.qtd, valor:v.valor});
+      });
+    }
     for(const [item, ganhoQtd] of ganhos){
-      const info = IR._itemInfo.get(irDivNormItem(item));
-      if(!info || !info.locais) continue;
-      d.comFicha++;
-      if(info.locais.length) d.comEndereco++;
-      if(info.locais.some(l=>transitorios.has(l.local))) d.comTransitorio++;
-      const preco = info.valorUnitario || 0;
-      // A duplicidade não pode ser maior que o ganho do ano nem que o saldo do
-      // endereço: o excedente é estoque legítimo, não sobra duplicada.
-      let restante = ganhoQtd;
-      for(const l of info.locais){
-        if(restante <= 0) break;
-        if(!transitorios.has(l.local)) continue;
-        const q = Math.min(l.qtd, restante);
-        restante -= q;
-        if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
-        const g = m.get(l.local);
-        g.qtd += q; g.valor += q * preco;
-        mi.set(l.local+'|'+irDivNormItem(item), {qtd:q, valor:q*preco});
+      const k = irDivNormItem(item);
+      const info = IR._itemInfo.get(k);
+      if(info && info.locais){
+        d.comFicha++;
+        if(info.locais.length) d.comEndereco++;
+      }
+      if(idx.size){
+        const ent = idx.get(k);
+        if(!ent) continue;
+        d.comTransitorio++;
+        // Não pode passar do ganho do ano nem do saldo do item no endereço: o
+        // excedente é estoque legítimo, não sobra duplicada.
+        let restante = ganhoQtd;
+        for(const e of ent){
+          if(restante <= 0) break;
+          const q = Math.min(e.qtd, restante);
+          if(q <= 0) continue;
+          restante -= q;
+          const val = e.qtd ? e.valor * q / e.qtd : 0;
+          if(!m.has(e.local)) m.set(e.local, {qtd:0, valor:0});
+          const g = m.get(e.local); g.qtd += q; g.valor += val;
+          mi.set(e.local+'|'+k, {qtd:q, valor:val});
+        }
+      }else if(info && info.locais){
+        // Sem QRY0160 (nenhum item por endereço): cai no cadastro da 390, limitado
+        // ao valor do endereço.
+        if(info.locais.some(l=>transitorios.has(l.local))) d.comTransitorio++;
+        const preco = info.valorUnitario || 0;
+        let restante = ganhoQtd;
+        for(const l of info.locais){
+          if(restante <= 0) break;
+          if(!transitorios.has(l.local)) continue;
+          const q = Math.min(l.qtd, restante);
+          restante -= q;
+          if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
+          const g = m.get(l.local);
+          g.qtd += q; g.valor += q * preco;
+          mi.set(l.local+'|'+k, {qtd:q, valor:q*preco});
+        }
       }
     }
+    // Rede de segurança: a duplicidade de um endereço nunca passa do valor dele.
+    m.forEach((g, loc)=>{ const vl = valorLocal.get(loc); if(vl!=null && g.valor > vl){ const f = vl ? vl/g.valor : 0; g.valor = vl; g.qtd *= f; } });
   }
   IR._transGanhoLocal = m;
   return m;
