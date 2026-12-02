@@ -808,7 +808,7 @@ const IR_FILE_TYPES = [
   {key:'f390', label:'QRY0390', desc:'Estoque por Local (opcional)', pattern:IR_PAT.p390, optional:true},
   {key:'f843', label:'QRY0843', desc:'Produtividade (peças, locais, itens e divergências)', pattern:IR_PAT.p843},
   {key:'fCong', label:'Base Congelada', desc:'Locais congelados do ciclo (planilha manual)', pattern:IR_PAT.pCong},
-  {key:'f278', label:'SIGEQ278', desc:'Preço de custo/compra por item', pattern:IR_PAT.p278},
+  {key:'f278', label:'SIGEQ278', desc:'Preço de custo/compra por item (automático do Almoxarifado)', pattern:IR_PAT.p278, optional:true},
   {key:'f051', label:'ZBIQ0051', desc:'Item pai x componente (kits/múltiplos), S/N de valoração', pattern:IR_PAT.p051}
 ];
 // Slots que aceitam vários arquivos dentro do MESMO ciclo (concatenados e deduplicados
@@ -887,7 +887,7 @@ function irRenderImportacao(){
         <span>Cada arquivo é reconhecido pelo nome e vai pro lugar certo, inclusive quando vem em partes. Ou clique pra escolher.</span>
       </div>
       ${faltando.length ? '' : `<p class="field-hint imp-pronto">Todas as planilhas obrigatórias estão aqui.</p>`}
-      <div class="imp-lista">${IR_FILE_TYPES.filter(t=>t.key!=='f390').map(linha).join('')}</div>
+      <div class="imp-lista">${IR_FILE_TYPES.filter(t=>t.key!=='f390' && t.key!=='f278').map(linha).join('')}</div>
       ${irRenderCicloDetectado()}
       <div class="two-col" style="margin-top:4px;">
         <div><label>Número do ciclo</label><input type="number" id="ir-inp-ciclo" min="1" value="${(()=>{
@@ -1100,7 +1100,24 @@ function irOnPickMultiAll(fileList){
    precisa rodar vários ciclos em fila, um atrás do outro, sem ler input nenhum.
    Devolve uma promessa que resolve true/false — é o que a fila espera pra saber
    se continua ou para. */
-function irProcessarCiclo(op){
+/* SIGEQ278 (custo dos itens) vem sozinha da prateleira do Almoxarifado da Oficina.
+   Só usa arquivo importado à mão quando ele existe; sem ele, busca no Almoxarifado. */
+async function irAlmoxArquivos(id){
+  const A = window.LDM_ALMOX; if(!A) return [];
+  try{
+    const p = await A.pacote(id);
+    return (p.arquivos||[]).filter(a=>a && a.blob).map(a=>new File([a.blob], a.nome, {lastModified:a.modificado}));
+  }catch(e){ return []; }
+}
+async function irProcessarCiclo(op){
+  if(IR.processing) return false;
+  if(!(op.files278||[]).some(Boolean)){
+    const doAlmox = await irAlmoxArquivos('SIGEQ278');
+    if(doAlmox.length) op = Object.assign({}, op, {files278: doAlmox});
+  }
+  return irProcessarCicloArquivos(op);
+}
+function irProcessarCicloArquivos(op){
   if(IR.processing) return Promise.resolve(false);
   const files843 = (op.files843||[]).filter(Boolean), filesCong = (op.filesCong||[]).filter(Boolean),
         files278 = (op.files278||[]).filter(Boolean), files051 = (op.files051||[]).filter(Boolean);
@@ -1113,7 +1130,7 @@ function irProcessarCiclo(op){
     const faltam = [];
     if(!files843.length) faltam.push('QRY0843');
     if(!filesCong.length) faltam.push('Base Congelada');
-    if(!files278.length) faltam.push('SIGEQ278');
+    if(!files278.length) faltam.push('SIGEQ278 (não está no Almoxarifado)');
     if(!files051.length) faltam.push('ZBIQ0051');
     irShowToast('Ciclo '+(op.numero||'?')+': não achei '+faltam.join(', ')+' pra processar.', true);
     return Promise.resolve(false);
@@ -1237,7 +1254,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v341';
+const IR_APP_VERSION = 'v342';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
