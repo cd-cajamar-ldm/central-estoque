@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v24';
+const IR_APP_VERSION = 'v25';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -846,8 +846,8 @@ function irTransGanhoPorLocal(){
        QRY0390 (a mais atual): qtd e valor de cada item no endereço, a mesma base do
        "Valor" da tabela. A QRY0160 só informa há quanto tempo está parado — não
        entra nesta conta. */
-    const valorLocal = new Map();
-    for(const l of (IR.est390Locais||[])) if(transitorios.has(l.local)) valorLocal.set(l.local, l.valor||0);
+    const valorLocal = new Map(), qtdLocal = new Map();
+    for(const l of (IR.est390Locais||[])) if(transitorios.has(l.local)){ valorLocal.set(l.local, l.valor||0); qtdLocal.set(l.local, l.qtd||0); }
     for(const [item, ganhoQtd] of ganhos){
       const k = irDivNormItem(item);
       const info = IR._itemInfo.get(k);
@@ -855,7 +855,6 @@ function irTransGanhoPorLocal(){
       d.comFicha++;
       if(info.locais.length) d.comEndereco++;
       if(info.locais.some(l=>transitorios.has(l.local))) d.comTransitorio++;
-      const preco = info.valorUnitario || 0;
       // Não pode passar do ganho do ano nem do saldo do item no endereço: o
       // excedente é estoque legítimo, não sobra duplicada.
       let restante = ganhoQtd;
@@ -865,9 +864,11 @@ function irTransGanhoPorLocal(){
         const q = Math.min(l.qtd, restante);
         if(q <= 0) continue;
         restante -= q;
-        // Valor do item NESTE endereço, como a 390 trouxe (fichas antigas, sem o
-        // valor, caem em quantidade x preço até a 390 ser reprocessada).
-        const val = l.valor!=null && l.qtd ? l.valor * q / l.qtd : q * preco;
+        // Valor do item NESTE endereço, como a 390 trouxe. Ficha antiga, sem esse
+        // valor (até a 390 ser reprocessada), usa o próprio valor do endereço
+        // rateado pela quantidade — nada de preço de outra base.
+        const vl = valorLocal.get(l.local) || 0, ql = qtdLocal.get(l.local) || 0;
+        const val = l.valor!=null && l.qtd ? l.valor * q / l.qtd : (ql ? vl * q / ql : 0);
         if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
         const g = m.get(l.local);
         g.qtd += q; g.valor += val;
