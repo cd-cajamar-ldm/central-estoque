@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v340';
+const IR_APP_VERSION = 'v341';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -2530,12 +2530,12 @@ function irRenderContadosPorDiaPanel(ind){
     : `<p class="field-hint">${IR.comparativoCiclos===null ? 'Carregando...' : 'Sem contagem por mês.'}</p>`;
   return `<div class="dx-conta-grid">
     <div class="panel">
-      <div class="dx-panel-h"><h3>Contados por Dia <small class="dx-ult">últimos 10 dias</small></h3>
+      <div class="dx-panel-h"><h3>Contados por Dia (Locais) <small class="dx-ult">últimos 10 dias</small></h3>
         <div class="cmp-legend"><span><span class="dx-meta-leg"></span>Meta ${irFmtInt(IR_META_DIARIA)}</span></div></div>
       ${dia}
     </div>
     <div class="panel">
-      <div class="dx-panel-h"><h3>Contados por Mês <small class="dx-ult">${irEsc(String(ano||''))}</small></h3>
+      <div class="dx-panel-h"><h3>Contados por Mês (Locais) <small class="dx-ult">${irEsc(String(ano||''))}</small></h3>
         <div class="cmp-legend"><span><span class="dx-meta-leg"></span>Meta ${irFmtInt(IR_META_MENSAL)} (${irFmtInt(IR_META_DIARIA)} × ${IR_DIAS_UTEIS_MES} dias úteis)</span></div></div>
       ${mes}
     </div>
