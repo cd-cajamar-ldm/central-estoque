@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v337';
+const IR_APP_VERSION = 'v338';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -3375,7 +3375,10 @@ async function irBaixarBoletimImagem(html, nomeArquivo, email){
     // Se o navegador suportar compartilhar arquivo (Web Share API), abre direto
     // a folha de compartilhamento nativa — o usuário escolhe o e-mail e já
     // manda com a imagem anexada, só falta escolher os destinatários.
-    if(navigator.canShare){
+    // Tela de compartilhamento do Windows desligada por enquanto (pedido do usuário):
+    // a imagem é só baixada e copiada, e abre o rascunho de e-mail.
+    const IR_USAR_COMPARTILHAR = false;
+    if(IR_USAR_COMPARTILHAR && navigator.canShare){
       try{
         const file = new File([blob], nomeArquivo, {type:'image/png'});
         if(navigator.canShare({files:[file]})){
