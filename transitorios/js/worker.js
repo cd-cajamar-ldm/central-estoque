@@ -187,7 +187,7 @@ async function runPipeline390({buf390}){
     g.valor += valor;
     if(item && qtd){
       const gi = porItem.get(item);
-      gi.locais.push({local, qtd, desc: String(getVal(row, r.descLocal) ?? '').trim()});
+      gi.locais.push({local, qtd, valor, desc: String(getVal(row, r.descLocal) ?? '').trim()});
     }
     const lg = String(getVal(row, r.log) ?? '').trim() || 'S/CAD';
     g.porLog[lg] = (g.porLog[lg] || 0) + qtd;
@@ -208,8 +208,8 @@ async function runPipeline390({buf390}){
   const fichas = Array.from(porItem.values()).map(g=>{
     const m = new Map();
     for(const l of g.locais){
-      if(!m.has(l.local)) m.set(l.local, {local:l.local, qtd:0, desc:l.desc});
-      const x = m.get(l.local); x.qtd += l.qtd; if(!x.desc && l.desc) x.desc = l.desc;
+      if(!m.has(l.local)) m.set(l.local, {local:l.local, qtd:0, valor:0, desc:l.desc});
+      const x = m.get(l.local); x.qtd += l.qtd; x.valor += l.valor||0; if(!x.desc && l.desc) x.desc = l.desc;
     }
     g.locais = Array.from(m.values()).filter(x=>x.qtd!==0).sort((a,b)=>b.qtd-a.qtd);
     return g;

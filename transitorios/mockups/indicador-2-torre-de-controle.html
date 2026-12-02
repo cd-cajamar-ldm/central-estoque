@@ -1,0 +1,249 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Indicador 2 · Torre de controle</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="../css/theme.css"><style>
+.mk{font-family:Inter,system-ui,sans-serif}
+.mk .ix-kpis{margin-bottom:16px}
+@media (prefers-reduced-motion:reduce){.mk *{animation:none!important;transition:none!important}}
+.mk2 .dk{background:linear-gradient(160deg,#0B1230,#101A48);border-radius:16px;padding:16px;color:#E8ECFA;position:relative;overflow:hidden}
+.mk2 .dk:before{content:'';position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:40px 40px;pointer-events:none}
+.mk2 .dk>*{position:relative}
+.mk2 .g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.mk2 .m{background:linear-gradient(160deg,#111A45,#0C1334);border:1px solid #243068;border-radius:16px;padding:12px;display:flex;gap:12px;align-items:center;overflow:hidden;position:relative}
+.mk2 .m:after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,#ffffff10,transparent);animation:varre 5s infinite}
+@keyframes varre{to{left:140%}}
+.mk2 .m svg{width:60px;height:60px;flex:none;transform:rotate(-90deg)}
+.mk2 .m circle{fill:none;stroke-width:8}
+.mk2 .m .bg{stroke:#1D2757}
+.mk2 .m .fg{stroke-linecap:round;stroke-dasharray:176;stroke-dashoffset:176;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1)}
+.mk2 .m span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8FA0D8;font-weight:700}
+.mk2 .m b{display:block;font:700 20px Poppins;color:#fff}
+.mk2 .m i{font-style:normal;font-size:11px;color:#8FA0D8}
+.mk2 .row{display:grid;grid-template-columns:170px 1fr 400px;gap:12px;align-items:center;background:#0E1639;border:1px solid #1E2B66;border-radius:12px;padding:9px 12px;margin-bottom:7px;opacity:0;transform:translateX(-24px);animation:ent .6s forwards}
+@keyframes ent{to{opacity:1;transform:none}}
+.mk2 .nm{display:flex;align-items:center;gap:10px;font:700 13px Poppins;color:#fff}
+.mk2 .nm i.p{width:6px;height:30px;border-radius:3px}
+.mk2 .nm small{display:block;font:500 11px Inter;color:#8FA0D8}
+.mk2 .bar{display:flex;height:30px;border-radius:8px;overflow:hidden;background:#17204F;gap:2px}
+.mk2 .bar i{display:block;width:0;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.mk2 .bar i:hover{filter:brightness(1.3)}
+.mk2 .dias{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;text-align:center;font-size:10.5px}
+.mk2 .dias b{display:block;font:700 11px Poppins;color:#fff}
+.mk2 .dias span{color:#8FA0D8}
+.mk2 .dias div{padding:3px 0;border-radius:6px;background:#141E4C}
+.mk2 .dias .at{background:#3A1A24}
+.mk2 .dias .at b{color:#FF9A87}
+.mk2 .crit{display:inline-block;width:8px;height:8px;border-radius:50%;background:#FF5A4D;margin-left:6px;animation:pulso 1.2s infinite}
+@keyframes pulso{70%{box-shadow:0 0 0 10px #FF5A4D00}0%{box-shadow:0 0 0 0 #FF5A4D88}}
+.mk2 .cab{display:grid;grid-template-columns:170px 1fr 400px;gap:12px;padding:0 12px 6px;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#8FA0D8;font-weight:700}
+.mk2 .cab .dd{display:grid;grid-template-columns:repeat(8,1fr);text-align:center}</style></head><body><div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-foto">
+      <div class="brand">
+        <button class="brand-logo" id="brandLogo" type="button" aria-label="Loja do Mecânico">
+          <img src="../brand/Logo_LDM_icon.png" alt="">
+        </button>
+        <div class="brand-text">
+          <div class="brand-name">OFICINA LDM</div>
+          <div class="brand-sub">lugar de quem faz</div>
+        </div>
+        <button class="sidebar-toggle" title="Recolher menu">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="sb-foto-tit"><b>Transitórios</b><span>CD Cajamar</span></div>
+    </div>
+    <a class="brand-back" href="../">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+      <span>Voltar para a Central</span>
+    </a>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <div class="nav-section-label">Operação</div>
+      <button class="nav-item" data-tab="transitorios"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>Transitórios</span></button>
+
+      <button class="nav-item active" data-tab="indicadores"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Indicadores</span></button>
+
+      <button class="nav-item" data-tab="base"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="10" x2="9" y2="20"/></svg><span>Base de transitórios</span></button>
+      <button class="nav-item" data-tab="classes"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg><span>Classes do WMS</span></button>
+
+      <div class="nav-section-label">Sistema</div>
+    </nav>
+    <div class="sidebar-footer">
+      Loja do Mecânico &middot; CD Cajamar
+      <div class="sidebar-versao" id="sidebarVersao"></div>
+    </div>
+  </aside>
+
+  <main class="content">
+    <div class="topbar">
+      <button class="mobile-menu-btn" title="Abrir menu" aria-label="Abrir menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="topbar-titles">
+        <h1 id="tabTitle">Indicadores</h1>
+        <p id="tabSubtitle">Saldo parado por setor e por dia de parada.</p>
+      </div>
+      <div class="topbar-atualizacao" id="topAtualizacao">Ult. Atualização 08:49 01/12/2026</div>
+      <div class="topbar-gears" aria-hidden="true">
+        <svg class="tb-gear tb-gear-big" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+        <svg class="tb-gear tb-gear-small" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
+      </div>
+      <button class="theme-switch" id="themeSwitchBtn" type="button" aria-label="Alternar tema claro/escuro">
+        <span class="theme-knob"></span>
+      </button>
+    </div>
+    <div class="page-scroll"><div id="viewRoot"><div class="rp-page rp-tela"><div class="rp-hero">
+  <div class="rp-hero-top"><img src="../brand/Logo_LDM_hor_branco.png" alt="Loja do Mecânico" class="rp-hero-logo"><div class="rp-hero-status">01/12/2026</div></div>
+  <div class="rp-hero-badge">Pendência de Movimentação</div>
+  <h1>Indicadores de transitórios</h1>
+  <p>Loja do Mecânico · Centro de Distribuição Cajamar</p>
+  <div class="rp-hero-kpis">
+    <div><span class="rp-hero-kpi-lbl">Parado</span><strong id="hV">R$ 0</strong></div>
+    <div><span class="rp-hero-kpi-lbl">Peças</span><strong id="hP">0</strong></div>
+    <div><span class="rp-hero-kpi-lbl">Endereços</span><strong id="hE">0</strong></div>
+    <div><span class="rp-hero-kpi-lbl">Setores</span><strong id="hS">0</strong></div>
+  </div></div><div class="rp-body"><div class="mk mk2"><div class="dk"><div class="g" id="g"></div><div class="cab"><span>Setor</span><span>Valor por idade (D0 → D+7)</span><div class="dd"><span>D0</span><span>D+1</span><span>D+2</span><span>D+3</span><span>D+4</span><span>D+5</span><span>D+6</span><span>D+7</span></div></div><div id="rows"></div></div></div></div></div></div></div></main></div><script>
+const DIAS=['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+const SETORES=[
+ {k:'C.E',n:'Controle de Estoque',cor:'#001A72',p:[12,18,6,4,2,9,11,140],v:[4200,9800,3100,2200,1400,18000,22000,310000]},
+ {k:'INB',n:'Inbound',cor:'#2E6F9E',p:[151,251,1,26,1,84,31,2834],v:[10935,228071,3004,1704,1134,91645,10500,745486]},
+ {k:'OUT',n:'Outbound',cor:'#B3261E',p:[40,22,0,3,9,5,0,310],v:[8000,6000,0,2500,9000,3000,0,60000]},
+ {k:'TRP',n:'Transporte',cor:'#1F8A52',p:[6,4,2,0,0,0,12,320],v:[5000,3000,1000,0,0,0,8000,210000]},
+ {k:'REV',n:'Reversa',cor:'#B8860B',p:[120,310,0,0,0,40,90,980],v:[9000,84000,0,0,0,55000,8000,900000]},
+ {k:'TSF',n:'Transferência',cor:'#6B4EA6',p:[15,30,12,8,5,20,35,610],v:[12000,25000,9000,6000,4000,16000,28000,430000]},
+ {k:'TRN',n:'Transitório',cor:'#0F6E8C',p:[0,1,0,0,0,0,0,12],v:[0,2000,0,0,0,0,0,18000]}
+];
+const sum=a=>a.reduce((x,y)=>x+y,0);
+SETORES.forEach(s=>{s.vt=sum(s.v);s.pt=sum(s.p);s.fora=sum(s.v.slice(2));s.pf=s.vt?s.fora/s.vt:0;});
+const TOT={vt:sum(SETORES.map(s=>s.vt)),pt:sum(SETORES.map(s=>s.pt)),fora:sum(SETORES.map(s=>s.fora)),vd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.v[i]))),pd:DIAS.map((_,i)=>sum(SETORES.map(s=>s.p[i])))};
+TOT.pf=TOT.fora/TOT.vt;TOT.risco=TOT.vd[7]*0.55;TOT.idade=34;TOT.dup=TOT.vt*0.074;TOT.end=186;
+const BRL=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const INT=n=>Math.round(n).toLocaleString('pt-BR');
+const CURTO=n=>{const a=Math.abs(n);return a>=1e6?'R$ '+(n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':a>=1e3?'R$ '+Math.round(n/1e3).toLocaleString('pt-BR')+' mil':'R$ '+Math.round(n)};
+const PCT=n=>Math.round(n*100)+'%';
+function contar(el,fim,fmt,ms=1400){const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-p,3);el.textContent=fmt(fim*e);if(p<1)requestAnimationFrame(f)})(t0)}
+contar(document.getElementById('hV'),TOT.vt,BRL);contar(document.getElementById('hP'),TOT.pt,INT);contar(document.getElementById('hE'),TOT.end,INT);contar(document.getElementById('hS'),SETORES.length,INT);
+// KPIs extras (o hero já traz saldo, peças, endereços e setores)
+function kpiRow(){return `<div class="ix-kpis">
+ <div class="ix-kpi ix-n-alto"><span class="ix-kpi-lbl">Fora do prazo (48h)</span><strong data-c="${TOT.pf*100}" data-f="pct">0%</strong><span class="ix-kpi-sub">${BRL(TOT.fora)}</span><span class="ix-delta ix-d-ruim">▲ 4,1% <i>vs ontem</i></span></div>
+ <div class="ix-kpi ix-n-alto"><span class="ix-kpi-lbl">Risco de perda · 30 d +</span><strong data-c="${TOT.risco}" data-f="brl">0</strong><span class="ix-kpi-sub">${PCT(TOT.risco/TOT.vt)} do saldo</span></div>
+ <div class="ix-kpi ix-n-medio"><span class="ix-kpi-lbl">Idade média do saldo</span><strong data-c="${TOT.idade}" data-f="dias">0</strong><span class="ix-kpi-sub">ponderada pelo valor</span><span class="ix-delta ix-d-bom">▼ 2,3% <i>vs ontem</i></span></div>
+ <div class="ix-kpi ix-n-medio"><span class="ix-kpi-lbl">Prov. duplicidade</span><strong data-c="${TOT.dup}" data-f="brl">0</strong><span class="ix-kpi-sub">${PCT(TOT.dup/TOT.vt)} do saldo</span></div></div>`}
+function animaKpi(r=document){r.querySelectorAll('[data-c]').forEach(el=>contar(el,+el.dataset.c,{pct:v=>Math.round(v)+'%',brl:BRL,dias:v=>Math.round(v)+' dias'}[el.dataset.f]))}
+const ESC=s=>s;
+// Arte de fundo de cada setor: cena colorida (viewBox 520x140), estilo ilustração
+// "flat" com luz e sombra — caixas de papelão em 3D, palete de madeira, carreta
+// branca com faixa laranja, doca, empilhadeira, estante azul — e ANIMADA por CSS
+// (classes an-*): caminhão chegando/saindo, rodas girando, caixas correndo pela
+// seta, laser de leitura, setas de retorno girando.
+const IR_LOGO = 'data:image/png;base64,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';
+const IR_ARTE_DEFS = `<defs>
+  <radialGradient id="gaLuz" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gaPiso" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3148"/><stop offset="1" stop-color="#141827"/></linearGradient>
+  <linearGradient id="gaAco" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E9EDF5"/><stop offset="1" stop-color="#C3CBDB"/></linearGradient>
+  <linearGradient id="gaParede" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B6C0D6"/><stop offset="1" stop-color="#8793AE"/></linearGradient>
+</defs>`;
+const IR_ARTE = {
+  piso:()=>`<ellipse cx="400" cy="46" rx="120" ry="70" fill="url(#gaLuz)"/><rect x="0" y="122" width="520" height="20" fill="url(#gaPiso)"/><path d="M0 123H520" stroke="#fff" stroke-opacity=".25" stroke-width="1"/>`,
+  // caixa de papelão em 3D (frente, topo e lateral) com fita
+  caixa:(x,y,w,h)=>{ const d = Math.max(4, Math.round(h*.28));
+    return `<path d="M${x} ${y}l${d} ${-d}h${w}l${-d} ${d}z" fill="#EFC784"/><path d="M${x+w} ${y}l${d} ${-d}v${h}l${-d} ${d}z" fill="#B27D38"/>`
+      +`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#D9A25B"/><rect x="${x+w/2-3}" y="${y}" width="6" height="${h*.55}" fill="#F6E3B4"/><path d="M${x+w/2-3} ${y}l${d} ${-d}h6l${-d} ${d}z" fill="#F6E3B4"/>`
+      +`<rect x="${x+w*.1}" y="${y+h*.66}" width="${w*.28}" height="${h*.16}" fill="#fff" opacity=".7"/>`; },
+  palete:(x,y,w)=>`<rect x="${x}" y="${y}" width="${w}" height="5" fill="#B77A3C"/><rect x="${x}" y="${y+5}" width="9" height="7" fill="#7C4D22"/><rect x="${x+w/2-4}" y="${y+5}" width="9" height="7" fill="#7C4D22"/><rect x="${x+w-9}" y="${y+5}" width="9" height="7" fill="#7C4D22"/>`,
+  seta:(x1,x2,y,cor)=>{ const d = x2>x1?-1:1; return `<path d="M${x1} ${y}H${x2}M${x2+d*12} ${y-8}L${x2} ${y}L${x2+d*12} ${y+8}" stroke="${cor||'#fff'}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`; },
+  roda:(x,y,r)=>`<g class="an-roda"><circle cx="${x}" cy="${y}" r="${r}" fill="#171A26"/><circle cx="${x}" cy="${y}" r="${r*.55}" fill="#C9D0E0"/><path d="M${x-r*.5} ${y}H${x+r*.5}M${x} ${y-r*.5}V${y+r*.5}" stroke="#6B7390" stroke-width="2"/><circle cx="${x}" cy="${y}" r="${r*.15}" fill="#6B7390"/></g>`,
+  // roda de carreta: cava escura no casco + pneu assentado em cima da pista (nada passa da borda da cena)
+  rodaCam:(x)=>`<path d="M${x-18} 122A18 18 0 0 1 ${x+18} 122z" fill="#171A26"/>`+IR_ARTE.roda(x,118,13),
+  // carreta: baú branco com faixa laranja, cabine azul com vidro e farol
+  carreta:(x,y,w,h)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="url(#gaAco)"/><rect x="${x}" y="${y}" width="${w}" height="7" rx="3" fill="#001A72"/><rect x="${x}" y="${y+h*.58}" width="${w}" height="9" fill="#FE5000"/><image href="${IR_LOGO}" x="${x+w/2-44}" y="${y+h*.16}" width="88" height="34"/>`
+    +`<path d="M${x+w} ${y+h*.2}h34l24 ${h*.42}v${h*.38}h-58z" fill="#1B3FB8"/><path d="M${x+w+8} ${y+h*.2+8}h20l14 ${h*.28}h-34z" fill="#BFE3FF"/><rect x="${x+w+54}" y="${y+h*.72}" width="6" height="7" fill="#FFD24A"/>`,
+  // arco com ponta de seta orientada pela tangente (ângulos em graus, 0° = direita, sentido horário)
+  arco:(cx,cy,r,a0,a1,cor)=>{ const R=a=>a*Math.PI/180, P=a=>[cx+r*Math.cos(R(a)), cy+r*Math.sin(R(a))];
+    const [x0,y0]=P(a0), [x1,y1]=P(a1), tx=-Math.sin(R(a1)), ty=Math.cos(R(a1)), nx=Math.cos(R(a1)), ny=Math.sin(R(a1));
+    const f=n=>n.toFixed(1);
+    return `<path d="M${f(x0)} ${f(y0)}A${r} ${r} 0 ${(a1-a0)>180?1:0} 1 ${f(x1)} ${f(y1)}" stroke="${cor}" stroke-width="6" fill="none" stroke-linecap="round"/>`
+      +`<path d="M${f(x1+tx*16)} ${f(y1+ty*16)}L${f(x1+nx*10)} ${f(y1+ny*10)}L${f(x1-nx*10)} ${f(y1-ny*10)}z" fill="${cor}"/>`; },
+  // carreta de doca em corte: o baú aparece por dentro, com as caixas DENTRO dele;
+  // modo 'in' (Inbound) tira as caixas, 'out' (Outbound) coloca
+  carretaAberta:(x,y,w,h,modo)=>{
+    const A = IR_ARTE, topo = y+7, piso = y+h-4;
+    const pos = [[x+8,piso-22],[x+39,piso-22],[x+70,piso-22],[x+101,piso-22],[x+23,piso-46],[x+54,piso-46],[x+85,piso-46]];
+    const cx = pos.map((q,i)=>`<g class="${modo==='in'?'an-desce':'an-carrega'}${i}">${A.caixa(q[0],q[1],28,22)}</g>`).join('');
+    return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#1C2138"/><rect x="${x+4}" y="${topo}" width="${w-8}" height="${h-11}" fill="#2A3150"/>`
+      +cx
+      +`<rect x="${x}" y="${y}" width="${w}" height="7" rx="3" fill="url(#gaAco)"/><rect x="${x}" y="${y+3}" width="${w}" height="3" fill="#FE5000"/>`
+      +`<rect x="${x}" y="${piso}" width="${w}" height="6" rx="2" fill="#C3CBDB"/><rect x="${x}" y="${y}" width="5" height="${h}" fill="#C3CBDB"/><rect x="${x+w-6}" y="${y}" width="6" height="${h}" fill="#C3CBDB"/>`
+      +`<path d="M${x+w} ${y+h*.2}h34l24 ${h*.42}v${h*.38}h-58z" fill="#1B3FB8"/><path d="M${x+w+8} ${y+h*.2+8}h20l14 ${h*.28}h-34z" fill="#BFE3FF"/><rect x="${x+w+54}" y="${y+h*.72}" width="6" height="7" fill="#FFD24A"/>`; },
+  predios:()=>`<g opacity=".42" fill="#fff"><rect x="136" y="82" width="22" height="40"/><rect x="180" y="96" width="18" height="26"/><rect x="466" y="66" width="32" height="56"/><rect x="500" y="90" width="20" height="32"/></g><g fill="#FFD24A" opacity=".8"><rect x="472" y="76" width="7" height="6"/><rect x="484" y="76" width="7" height="6"/><rect x="472" y="90" width="7" height="6"/><rect x="484" y="90" width="7" height="6"/></g>`,
+  empilhadeira:(x,y,comCaixa)=>`<rect x="${x}" y="${y}" width="36" height="22" rx="3" fill="#F2B01E"/><rect x="${x+4}" y="${y-14}" width="22" height="14" rx="2" fill="#E59C0C"/><path d="M${x+7} ${y-12}h16v10H${x+7}z" fill="#BFE3FF"/><path d="M${x+6} ${y-14}V${y-24}h20V${y-14}" stroke="#3B4256" stroke-width="2" fill="none"/>`
+    +`<rect x="${x+38}" y="${y-30}" width="4" height="${52}" fill="#2B3148"/><rect x="${x+38}" y="${y+18}" width="28" height="4" fill="#2B3148"/>`
+    +(comCaixa?IR_ARTE.caixa(x+42,y-4,22,20):'')
+    +`<circle cx="${x+9}" cy="${y+26}" r="7" fill="#171A26"/><circle cx="${x+9}" cy="${y+26}" r="3" fill="#C9D0E0"/><circle cx="${x+28}" cy="${y+26}" r="7" fill="#171A26"/><circle cx="${x+28}" cy="${y+26}" r="3" fill="#C9D0E0"/>`,
+  poste:(x)=>`<path d="M${x} 56V122M${x-12} 66H${x+12}M${x-9} 76H${x+9}" stroke="#E7ECF7" stroke-width="3" stroke-linecap="round" fill="none"/>`,
+  fumaca:(x,y)=>`<circle class="an-fumo" cx="${x}" cy="${y}" r="5" fill="#fff" opacity=".7"/><circle class="an-fumo" style="animation-delay:-.8s" cx="${x+6}" cy="${y}" r="4" fill="#fff" opacity=".7"/>`,
+  nuvem:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".6"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="-14" cy="-6" rx="14" ry="9"/><ellipse cx="10" cy="-9" rx="16" ry="11"/></g>`,
+  galpao:(x,cor,tel)=>`<path d="M${x} 122V62l58-34 58 34v60z" fill="${cor}"/><path d="M${x-4} 64l62-37 62 37" stroke="${tel}" stroke-width="7" fill="none" stroke-linejoin="round"/><rect x="${x+34}" y="84" width="48" height="38" fill="#E3E8F3"/><path d="M${x+34} 96H${x+82}M${x+34} 108H${x+82}" stroke="#B9C2D6" stroke-width="2"/><rect x="${x+46}" y="48" width="24" height="12" fill="#fff" opacity=".85"/>`
+};
+function irArteDoca(dir){
+  const A = IR_ARTE, entra = dir==='in';
+  const truck = A.carretaAberta(292,58,134,64, entra?'in':'out')
+    +A.roda(332,126,10)+A.roda(376,126,10)+A.roda(470,126,10);
+  const esteira = [0,-1.6,-3.2].map(d=>`<g class="${entra?'an-esq':'an-dir'}" style="animation-delay:${d}s">${A.caixa(entra?300:150,14,16,13)}</g>`).join('');
+  return A.piso()+A.predios()
+    // doca: prédio de concreto, porta de rolo, luz de sinalização e faixa de segurança
+    +`<rect x="10" y="32" width="124" height="90" fill="url(#gaParede)"/><rect x="10" y="32" width="124" height="8" fill="#5B6785"/>`
+    +`<rect x="38" y="58" width="68" height="64" fill="#DDE3EF"/><path d="M38 72H106M38 86H106M38 100H106" stroke="#AEB8CF" stroke-width="2"/>`
+    +`<rect x="38" y="114" width="68" height="8" fill="#F2B01E"/><path d="M42 114l8 8M56 114l8 8M70 114l8 8M84 114l8 8M98 114l6 8" stroke="#1B1F2E" stroke-width="3"/>`
+    +`<circle cx="72" cy="48" r="6" fill="${entra?'#3DDC84':'#FF5A4D'}"/>`
+    +A.palete(146,110,64)+A.caixa(152,84,26,26)+A.caixa(180,84,26,26)+A.caixa(166,58,28,26)
+    +`<g class="an-garfo">${A.empilhadeira(236,92,true)}</g>`
+    +`<g class="${entra?'an-chega':'an-parte'}">${truck}</g>`
+    +(entra ? A.seta(280,150,28,'#9CF3C0') : A.seta(150,280,28,'#FFC09A'))+esteira;
+}
+const IR_TRANS_SETOR_ARTE = {
+  INB: irArteDoca('in'),
+  OUT: irArteDoca('out'),
+  TRP: `<ellipse cx="400" cy="46" rx="120" ry="70" fill="url(#gaLuz)"/>`
+    +`<circle cx="470" cy="30" r="16" fill="#FFE27A"/><circle cx="470" cy="30" r="26" fill="#FFE27A" opacity=".25"/>`
+    +`<g class="an-nuvem">${IR_ARTE.nuvem(150,34,1)}${IR_ARTE.nuvem(330,22,.8)}${IR_ARTE.nuvem(560,40,1.1)}</g>`
+    +`<path d="M0 122V96q40-26 90-8t110-6q60-8 120 8t200-14v46z" fill="#fff" opacity=".18"/>`
+    +`<g opacity=".7">${[-100,60,220,380,540,700].map(x=>`<g class="an-poste">${IR_ARTE.poste(x)}</g>`).join('')}</g>`
+    +`<rect x="0" y="122" width="520" height="20" fill="url(#gaPiso)"/><path class="an-dash" d="M0 132H520" stroke="#FFD24A" stroke-width="3" fill="none"/>`
+    +`<g class="an-bob">`+IR_ARTE.carreta(104,36,230,86)+IR_ARTE.rodaCam(160)+IR_ARTE.rodaCam(222)+IR_ARTE.rodaCam(390)+IR_ARTE.fumaca(96,52)+`</g>`
+    +`<path d="M60 98a14 14 0 1 1 .1 0z" fill="#FE5000"/><circle cx="60" cy="84" r="5" fill="#fff"/><path d="M60 98v14" stroke="#fff" stroke-width="3"/>`
+    +`<path d="M476 40v60" stroke="#fff" stroke-width="3"/><path d="M476 40h30l-9 10 9 10h-30z" fill="#3DDC84"/>`,
+  REV: IR_ARTE.piso()+IR_ARTE.predios()+IR_ARTE.palete(210,104,92)
+    +IR_ARTE.caixa(222,78,34,26)+IR_ARTE.caixa(262,78,34,26)+IR_ARTE.caixa(240,52,36,26)
+    +`<g class="an-gira">${IR_ARTE.arco(259,62,50,190,340,'#3DDC84')}${IR_ARTE.arco(259,62,50,10,160,'#FFB347')}</g>`
+    +IR_ARTE.caixa(60,84,38,38)+IR_ARTE.seta(170,108,56,'#FFB347')+IR_ARTE.caixa(400,84,38,38)+IR_ARTE.seta(450,500,56,'#3DDC84')
+    +[0,-1.5].map(d=>`<g class="an-dir" style="animation-delay:${d}s">${IR_ARTE.caixa(448,92,14,12)}</g>`).join(''),
+  'C.E': IR_ARTE.piso()
+    // estante: montantes azuis, travessas laranja e caixas
+    +`<rect x="250" y="12" width="236" height="110" fill="#fff" opacity=".08"/>`
+    +`<rect x="250" y="12" width="7" height="110" fill="#1B3FB8"/><rect x="365" y="12" width="7" height="110" fill="#1B3FB8"/><rect x="479" y="12" width="7" height="110" fill="#1B3FB8"/>`
+    +`<rect x="250" y="48" width="236" height="5" fill="#FE5000"/><rect x="250" y="84" width="236" height="5" fill="#FE5000"/><rect x="250" y="120" width="236" height="4" fill="#FE5000"/>`
+    +IR_ARTE.caixa(262,24,34,24)+IR_ARTE.caixa(302,28,28,20)+IR_ARTE.caixa(378,22,38,26)+IR_ARTE.caixa(424,26,30,22)
+    +IR_ARTE.caixa(266,60,40,24)+IR_ARTE.caixa(314,62,38,22)+IR_ARTE.caixa(382,58,30,26)+IR_ARTE.caixa(434,60,40,24)
+    +IR_ARTE.caixa(270,96,36,24)+IR_ARTE.caixa(390,98,44,22)
+    +`<g class="an-varre"><rect x="251" y="10" width="3" height="114" fill="#FF6B4A"/><rect x="246" y="10" width="13" height="114" fill="#FF6B4A" opacity=".25"/></g>`
+    // prancheta com check e etiqueta de código de barras
+    +`<rect x="56" y="16" width="88" height="106" rx="8" fill="#F5F7FB"/><rect x="82" y="10" width="36" height="14" rx="4" fill="#7C86A5"/>`
+    +`<path class="an-check" d="M72 58l10 10 20-24" stroke="#1FB36B" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M72 88h56M72 102h56" stroke="#B9C2D6" stroke-width="4" stroke-linecap="round"/>`
+    +`<rect x="164" y="54" width="70" height="56" rx="4" fill="#fff"/><path d="M172 60v44M178 60v44M184 60v44M192 60v44M198 60v44M204 60v44M212 60v44M218 60v44M226 60v44" stroke="#1B1F2E" stroke-width="3"/>`
+    +`<g class="an-laser"><rect x="164" y="60" width="70" height="3" fill="#FF3B30"/><rect x="164" y="56" width="70" height="11" fill="#FF3B30" opacity=".25"/></g>`,
+  TSF: IR_ARTE.piso()+IR_ARTE.galpao(14,'#8793AE','#5B6785')+IR_ARTE.galpao(394,'#9A86D6','#5E4AA6')
+    +IR_ARTE.seta(150,372,48,'#FFC09A')+IR_ARTE.seta(372,150,92,'#9CF3C0')
+    +[0,-1.4,-2.8].map(d=>`<g class="an-ida" style="animation-delay:${d}s">${IR_ARTE.caixa(160,26,24,18)}</g>`).join('')
+    +[0,-1.4,-2.8].map(d=>`<g class="an-volta" style="animation-delay:${d}s">${IR_ARTE.caixa(340,70,24,18)}</g>`).join('')
+};
+IR_TRANS_SETOR_ARTE.TRN = IR_TRANS_SETOR_ARTE.TSF;
+// cabeçalho de setor igual ao do app (foto tingida + cena animada)
+function cabSetor(s,extra){return `<div class="rp-setor-head"><svg class="rp-setor-fundo" viewBox="0 0 520 140" preserveAspectRatio="xMaxYMax meet" fill="none" stroke-linecap="round" stroke-linejoin="round">${IR_ARTE_DEFS}${IR_TRANS_SETOR_ARTE[s.k]}</svg>
+<div class="rp-setor-tit"><span class="rp-setor-badge">Pendência de movimentação</span><h2>${s.n}</h2></div>
+<div class="rp-setor-kpis"><div><span class="rp-setor-kpi-lbl">Parado</span><strong>${BRL(s.vt)}</strong></div><div class="pc"><span class="rp-setor-kpi-lbl">Peças</span><strong>${INT(s.pt)}</strong></div><div><span class="rp-setor-kpi-lbl">Fora do prazo</span><span class="rp-chip rp-chip-${s.pf>.5?'alto':s.pf>.25?'medio':'baixo'}">${PCT(s.pf)}</span></div></div></div>`}
+
+const G=[['Fora do prazo',TOT.pf,PCT(TOT.pf),BRL(TOT.fora),'#FF5A4D'],['Risco 30 d +',TOT.risco/TOT.vt,CURTO(TOT.risco),PCT(TOT.risco/TOT.vt)+' do saldo','#FFB347'],['Idade média',TOT.idade/60,TOT.idade+' dias','ponderada pelo valor','#B58CFF'],['Prov. duplicidade',TOT.dup/TOT.vt*4,CURTO(TOT.dup),PCT(TOT.dup/TOT.vt)+' do saldo','#3DDC84']];
+document.getElementById('g').innerHTML=G.map(g=>`<div class="m"><svg viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="28"/><circle class="fg" cx="32" cy="32" r="28" style="stroke:${g[4]};filter:drop-shadow(0 0 5px ${g[4]})" data-p="${Math.min(1,g[1])}"/></svg><div><span>${g[0]}</span><b>${g[2]}</b><i>${g[3]}</i></div></div>`).join('');
+const maxT=Math.max(...SETORES.map(s=>s.vt));const COR=['#1F8A52','#5CC48A','#F2C94C','#F2A900','#FE7A00','#FE5000','#E03A12','#B3261E'];
+document.getElementById('rows').innerHTML=SETORES.slice().sort((a,b)=>b.fora-a.fora).map((s,r)=>`<div class="row" style="animation-delay:${200+r*110}ms"><div class="nm"><i class="p" style="background:${s.cor}"></i><div>${s.n}<small>${CURTO(s.vt)} · ${INT(s.pt)} pç${s.pf>.5?'<span class="crit"></span>':''}</small></div></div>
+<div class="bar" style="width:${Math.max(8,s.vt/maxT*100)}%">${s.v.map((v,i)=>`<i data-w="${s.vt?v/s.vt*100:0}" style="background:${COR[i]};transition-delay:${r*90+i*60}ms" title="${DIAS[i]}: ${BRL(v)} · ${INT(s.p[i])} peças"></i>`).join('')}</div>
+<div class="dias">${s.v.map((v,i)=>`<div class="${i>1&&v?'at':''}"><b>${v?CURTO(v).replace('R$ ',''):'–'}</b><span>${s.p[i]?INT(s.p[i])+' pç':''}</span></div>`).join('')}</div></div>`).join('');
+setTimeout(()=>{document.querySelectorAll('.fg').forEach(c=>c.style.strokeDashoffset=176*(1-(+c.dataset.p||0)));document.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%')},250);</script></body></html>

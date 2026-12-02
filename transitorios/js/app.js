@@ -13,14 +13,14 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v21';
+const IR_APP_VERSION = 'v24';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
   transEmail:null, transEmailAberto:false, transHistorico:null, _transSnapDia:null,
   div410Cache:null, _itemInfo:null, _itemInfoLoading:false,
   est390Ficha:null, est390File:null, est390Processing:false, est390Progress:{stage:'', pct:0},
-  q14:null, _q14Ids:null, q14File:null, q14Processing:false,
+  almoxDatas:{}, q14:null, _q14Ids:null, q14File:null, q14Processing:false,
   est160File:null, est160Processing:false, est160Progress:{stage:'', pct:0},
   net410File:null, net410Processing:false, net410Progress:{stage:'', pct:0},
   net410Anos:[], net410AnoSel:null, net410Data:null,
@@ -842,27 +842,40 @@ function irTransGanhoPorLocal(){
     d.locaisTransitorios = transitorios.size;
     d.fichas390 = IR._itemInfo.size;
     d.comFicha = 0; d.comEndereco = 0; d.comTransitorio = 0;
+    /* O valor a analisar é o dos itens que ESTÃO no endereço, e quem diz isso é a
+       QRY0390 (a mais atual): qtd e valor de cada item no endereço, a mesma base do
+       "Valor" da tabela. A QRY0160 só informa há quanto tempo está parado — não
+       entra nesta conta. */
+    const valorLocal = new Map();
+    for(const l of (IR.est390Locais||[])) if(transitorios.has(l.local)) valorLocal.set(l.local, l.valor||0);
     for(const [item, ganhoQtd] of ganhos){
-      const info = IR._itemInfo.get(irDivNormItem(item));
+      const k = irDivNormItem(item);
+      const info = IR._itemInfo.get(k);
       if(!info || !info.locais) continue;
       d.comFicha++;
       if(info.locais.length) d.comEndereco++;
       if(info.locais.some(l=>transitorios.has(l.local))) d.comTransitorio++;
       const preco = info.valorUnitario || 0;
-      // A duplicidade não pode ser maior que o ganho do ano nem que o saldo do
-      // endereço: o excedente é estoque legítimo, não sobra duplicada.
+      // Não pode passar do ganho do ano nem do saldo do item no endereço: o
+      // excedente é estoque legítimo, não sobra duplicada.
       let restante = ganhoQtd;
       for(const l of info.locais){
         if(restante <= 0) break;
         if(!transitorios.has(l.local)) continue;
         const q = Math.min(l.qtd, restante);
+        if(q <= 0) continue;
         restante -= q;
+        // Valor do item NESTE endereço, como a 390 trouxe (fichas antigas, sem o
+        // valor, caem em quantidade x preço até a 390 ser reprocessada).
+        const val = l.valor!=null && l.qtd ? l.valor * q / l.qtd : q * preco;
         if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
         const g = m.get(l.local);
-        g.qtd += q; g.valor += q * preco;
-        mi.set(l.local+'|'+irDivNormItem(item), {qtd:q, valor:q*preco});
+        g.qtd += q; g.valor += val;
+        mi.set(l.local+'|'+k, {qtd:q, valor:val});
       }
     }
+    // Rede de segurança: a duplicidade de um endereço nunca passa do valor dele.
+    m.forEach((g, loc)=>{ const vl = valorLocal.get(loc); if(vl!=null && g.valor > vl){ const f = vl ? vl/g.valor : 0; g.valor = vl; g.qtd *= f; } });
   }
   IR._transGanhoLocal = m;
   return m;
@@ -1468,6 +1481,27 @@ function irTransSvgHistorico(historico, campo, cor){
 /* Layout único do relatório: o boletim por e-mail e a tela do app usam esta mesma
    montagem (hero com KPIs, locais ofensores, um bloco por setor). `classe` troca só
    a largura: rp-page-wide é a folha fixa da imagem; rp-tela se adapta à janela. */
+/* Última atualização de cada relatório: a data do ARQUIVO que o Almoxarifado entregou
+   (e que o app processou), não a hora em que alguém abriu a tela. A bolinha diz se
+   está em dia: estoque (QRY0390) a cada 2 h, tempo parado e endereços (QRY0160 e
+   QRY0014) uma vez por dia, NET (QRY410) até 7 dias. */
+const IR_BASES_FRESCOR = [
+  {id:'QRY0390', rot:'Estoque',       lim:4},
+  {id:'QRY0160', rot:'Tempo parado',  lim:30},
+  {id:'QRY0014', rot:'Endereços',     lim:30},
+  {id:'QRY410',  rot:'NET',           lim:24*7}
+];
+function irTransBasesHtml(){
+  const d = IR.almoxDatas || {}, agora = Date.now(), p2 = n=>String(n).padStart(2,'0');
+  const chips = IR_BASES_FRESCOR.map(b=>{
+    const t = d[b.id] || 0;
+    if(!t) return `<span class="rp-base rp-base-off"><i></i>${b.rot} <b>${b.id}</b> — sem arquivo</span>`;
+    const dt = new Date(t), h = (agora - t)/36e5;
+    const cls = h <= b.lim ? 'ok' : (h <= b.lim*2 ? 'atencao' : 'atraso');
+    return `<span class="rp-base rp-base-${cls}" title="${irEsc(dt.toLocaleString('pt-BR'))}"><i></i>${b.rot} <b>${b.id}</b> ${p2(dt.getDate())}/${p2(dt.getMonth()+1)} ${p2(dt.getHours())}:${p2(dt.getMinutes())}</span>`;
+  }).join('');
+  return `<div class="rp-hero-bases"><span class="rp-hero-bases-lbl">Última atualização dos relatórios</span>${chips}</div>`;
+}
 function irTransBoletimHtml(classe){
   // Zera a cada render pra não acumular detalhe de tabelas antigas na memória.
   if(classe === 'rp-tela') IR._transTip = [];
@@ -1490,6 +1524,7 @@ function irTransBoletimHtml(classe){
         <div><span class="rp-hero-kpi-lbl">Endereços</span><strong>${irFmtInt(c.nLocais)}</strong></div>
         <div><span class="rp-hero-kpi-lbl">Setores</span><strong>${irFmtInt(setores.length)}</strong></div>
       </div>
+      ${irTransBasesHtml()}
     </div>
     <div class="rp-body">
       ${classe==='rp-tela' ? '' : irTransRenderOfensores(ofensores)}
@@ -1600,6 +1635,7 @@ function irProcessar14(){
         if(window.LDM_NUVEM) LDM_NUVEM.marcar();
         IR.q14Processing = false; worker.terminate();
         irTransCarregaQ14(await irGetConfig('transitorio-q14'));
+    IR.almoxDatas = await irGetConfig('transitorio-almox') || {};
         IR.q14File = null; IR._transGanhos = null;
         irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRANS) na QRY0014.');
         irRenderView(); resolve(true);
@@ -1765,7 +1801,7 @@ function irRenderBasesAvulsas(){
 const IR_ALMOX = [
   // QRY0014 vem primeiro: diz quais endereços são transitórios (grupo TRAN).
   {id:'QRY0014', set:f=>{ IR.q14File = f; }, proc:()=>irProcessar14(), data:()=>IR.q14 && IR.q14.importadoEm},
-  {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
+  {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm, forcar:1},
   // forcar: reprocessa o MESMO arquivo (mesma data de modificação) uma vez, mesmo
   // sem novidade no Almoxarifado — usado quando o processamento ganhou um dado que
   // só existe reprocessando o arquivo (ex.: o item por dia, pra abrir o detalhe no
@@ -1804,6 +1840,7 @@ async function irAutoAlmox(manual){
       await irSetConfig('transitorio-almox', usados);
       if(ok) feitos++;
     }
+    IR.almoxDatas = usados;
     if(feitos && window.LDM_NUVEM) LDM_NUVEM.marcar();
     if(manual && !feitos) irShowToast('Nada novo no Almoxarifado: as bases já estão em dia.');
   }catch(e){
