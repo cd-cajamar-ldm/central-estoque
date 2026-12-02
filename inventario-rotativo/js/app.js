@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v334';
+const IR_APP_VERSION = 'v335';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -3222,9 +3222,22 @@ function irGerarRelatorioEmail(){
   const corpo = `${saudacao}, segue o boletim do ${c.numero}º ciclo.
 
 [Cole a imagem aqui — Ctrl+V]`;
-  irBaixarBoletimImagem(html, `Boletim_Ciclo_${c.numero}_${new Date().toISOString().slice(0,10)}.png`, {
+  // A imagem é o próprio Dashboard, exatamente como está na tela (mesmos
+  // indicadores e formato), sem o menu nem o botão Report. Fora do Dashboard,
+  // cai no boletim montado acima.
+  irBaixarBoletimImagem(irReportDashHtml() || html, `Boletim_Ciclo_${c.numero}_${new Date().toISOString().slice(0,10)}.png`, {
     para: emailCfg.para, cc: emailCfg.cc, assunto: `Boletim Inventário — ${irCicloLabel(c)}`, corpo
   });
+}
+function irReportDashHtml(){
+  if(IR.currentTab!=='dashboard') return '';
+  const dash = document.querySelector('#viewRoot .dx');
+  if(!dash) return '';
+  const clone = dash.cloneNode(true);
+  clone.querySelectorAll('.dx-report, .ir-dados-novos, script').forEach(e=>e.remove());
+  const w = Math.round(dash.offsetWidth);
+  const fundo = getComputedStyle(document.body).backgroundColor || '#F6F7FA';
+  return `<div class="rp-page rp-dash" style="width:${w+32}px;max-width:none;padding:16px;box-sizing:border-box;background:${fundo}">${clone.outerHTML}</div>`;
 }
 /* Converte cada SVG de um bloco em <img> PNG antes da captura.
 
