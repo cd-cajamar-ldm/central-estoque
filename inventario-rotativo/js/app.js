@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v338';
+const IR_APP_VERSION = 'v339';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -3254,7 +3254,7 @@ function irReportDashHtml(){
    (var(--line), .rgx-grade…) se perde e tudo sai preto, linhas somem. Copia o
    estilo que a tela calculou para cada elemento, direto no clone. Fonte da web
    também não carrega dentro da imagem: fica com Arial/Helvetica de reserva. */
-const IR_SVG_PROPS = ['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','font-size','font-weight','font-style','text-anchor','dominant-baseline','letter-spacing','visibility','display'];
+const IR_SVG_PROPS = ['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-linecap','stroke-linejoin','paint-order','stop-color','stop-opacity','opacity','font-size','font-weight','font-style','text-anchor','dominant-baseline','letter-spacing','visibility','display'];
 function irSvgEstilosInline(orig, clone){
   const a = [orig, ...orig.querySelectorAll('*')], b = [clone, ...clone.querySelectorAll('*')];
   for(let i=0; i<a.length && i<b.length; i++){
@@ -3262,7 +3262,10 @@ function irSvgEstilosInline(orig, clone){
     const partes = IR_SVG_PROPS.map(p=>{ const v = cs.getPropertyValue(p); return v ? p+':'+v : ''; }).filter(Boolean);
     const fam = cs.getPropertyValue('font-family');
     if(fam) partes.push('font-family:'+fam.replace(/;/g,'')+', Arial, Helvetica, sans-serif');
-    b[i].setAttribute('style', partes.join(';'));
+    // Mantém o estilo original e acrescenta o calculado por cima (o que vier depois vale):
+    // sem isso, estilo escrito só no style (ex.: stop-color do degradê) se perdia.
+    const orig = b[i].getAttribute('style');
+    b[i].setAttribute('style', (orig ? orig.replace(/;?\s*$/, ';') : '') + partes.join(';'));
   }
 }
 async function irRasterizarSVGs(raiz, escala){
