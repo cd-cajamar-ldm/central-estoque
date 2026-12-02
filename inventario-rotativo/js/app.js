@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v335';
+const IR_APP_VERSION = 'v337';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -3250,6 +3250,21 @@ function irReportDashHtml(){
    Serializar exige um SVG que se baste sozinho: dentro de um data: URI não há
    folha de estilo nem variável CSS. Por isso os gráficos são desenhados com
    atributos literais (fill, font-size, stroke), sem class e sem var(). */
+/* O SVG vira imagem sozinho, fora da página: cor por classe ou variável de CSS
+   (var(--line), .rgx-grade…) se perde e tudo sai preto, linhas somem. Copia o
+   estilo que a tela calculou para cada elemento, direto no clone. Fonte da web
+   também não carrega dentro da imagem: fica com Arial/Helvetica de reserva. */
+const IR_SVG_PROPS = ['fill','fill-opacity','stroke','stroke-width','stroke-opacity','stroke-dasharray','stroke-linecap','stroke-linejoin','opacity','font-size','font-weight','font-style','text-anchor','dominant-baseline','letter-spacing','visibility','display'];
+function irSvgEstilosInline(orig, clone){
+  const a = [orig, ...orig.querySelectorAll('*')], b = [clone, ...clone.querySelectorAll('*')];
+  for(let i=0; i<a.length && i<b.length; i++){
+    let cs; try{ cs = getComputedStyle(a[i]); }catch(e){ continue; }
+    const partes = IR_SVG_PROPS.map(p=>{ const v = cs.getPropertyValue(p); return v ? p+':'+v : ''; }).filter(Boolean);
+    const fam = cs.getPropertyValue('font-family');
+    if(fam) partes.push('font-family:'+fam.replace(/;/g,'')+', Arial, Helvetica, sans-serif');
+    b[i].setAttribute('style', partes.join(';'));
+  }
+}
 async function irRasterizarSVGs(raiz, escala){
   const svgs = Array.from(raiz.querySelectorAll('svg'));
   for(const svg of svgs){
@@ -3260,6 +3275,7 @@ async function irRasterizarSVGs(raiz, escala){
     const clone = svg.cloneNode(true);
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     clone.setAttribute('width', w); clone.setAttribute('height', h);
+    irSvgEstilosInline(svg, clone);
     const texto = new XMLSerializer().serializeToString(clone);
     const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(texto);
     try{
