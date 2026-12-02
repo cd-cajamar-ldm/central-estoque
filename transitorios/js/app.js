@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v23';
+const IR_APP_VERSION = 'v24';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -842,66 +842,36 @@ function irTransGanhoPorLocal(){
     d.locaisTransitorios = transitorios.size;
     d.fichas390 = IR._itemInfo.size;
     d.comFicha = 0; d.comEndereco = 0; d.comTransitorio = 0;
-    /* O valor a analisar é o dos itens que ESTÃO no local: qtd e valor de cada item
-       saem da própria QRY0160 daquele endereço (itensDia), a mesma base do "Valor"
-       da tabela. Antes o preço vinha da ficha da 390 e a quantidade, do cadastro do
-       item — outra base —, então a duplicidade podia passar do valor do endereço. */
-    const idx = new Map(), valorLocal = new Map();
-    for(const l of (IR.est390Locais||[])){
-      if(!transitorios.has(l.local)) continue;
-      valorLocal.set(l.local, l.valor||0);
-      const id = l.itensDia; if(!id) continue;
-      const acc = new Map();
-      for(const dia in id) for(const it in id[dia]){
-        const v = id[dia][it]; const a = acc.get(it) || {qtd:0, valor:0};
-        a.qtd += v.qtd||0; a.valor += v.valor||0; acc.set(it, a);
-      }
-      acc.forEach((v, it)=>{
-        const k = irDivNormItem(it);
-        if(!idx.has(k)) idx.set(k, []);
-        idx.get(k).push({local:l.local, qtd:v.qtd, valor:v.valor});
-      });
-    }
+    /* O valor a analisar é o dos itens que ESTÃO no endereço, e quem diz isso é a
+       QRY0390 (a mais atual): qtd e valor de cada item no endereço, a mesma base do
+       "Valor" da tabela. A QRY0160 só informa há quanto tempo está parado — não
+       entra nesta conta. */
+    const valorLocal = new Map();
+    for(const l of (IR.est390Locais||[])) if(transitorios.has(l.local)) valorLocal.set(l.local, l.valor||0);
     for(const [item, ganhoQtd] of ganhos){
       const k = irDivNormItem(item);
       const info = IR._itemInfo.get(k);
-      if(info && info.locais){
-        d.comFicha++;
-        if(info.locais.length) d.comEndereco++;
-      }
-      if(idx.size){
-        const ent = idx.get(k);
-        if(!ent) continue;
-        d.comTransitorio++;
-        // Não pode passar do ganho do ano nem do saldo do item no endereço: o
-        // excedente é estoque legítimo, não sobra duplicada.
-        let restante = ganhoQtd;
-        for(const e of ent){
-          if(restante <= 0) break;
-          const q = Math.min(e.qtd, restante);
-          if(q <= 0) continue;
-          restante -= q;
-          const val = e.qtd ? e.valor * q / e.qtd : 0;
-          if(!m.has(e.local)) m.set(e.local, {qtd:0, valor:0});
-          const g = m.get(e.local); g.qtd += q; g.valor += val;
-          mi.set(e.local+'|'+k, {qtd:q, valor:val});
-        }
-      }else if(info && info.locais){
-        // Sem QRY0160 (nenhum item por endereço): cai no cadastro da 390, limitado
-        // ao valor do endereço.
-        if(info.locais.some(l=>transitorios.has(l.local))) d.comTransitorio++;
-        const preco = info.valorUnitario || 0;
-        let restante = ganhoQtd;
-        for(const l of info.locais){
-          if(restante <= 0) break;
-          if(!transitorios.has(l.local)) continue;
-          const q = Math.min(l.qtd, restante);
-          restante -= q;
-          if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
-          const g = m.get(l.local);
-          g.qtd += q; g.valor += q * preco;
-          mi.set(l.local+'|'+k, {qtd:q, valor:q*preco});
-        }
+      if(!info || !info.locais) continue;
+      d.comFicha++;
+      if(info.locais.length) d.comEndereco++;
+      if(info.locais.some(l=>transitorios.has(l.local))) d.comTransitorio++;
+      const preco = info.valorUnitario || 0;
+      // Não pode passar do ganho do ano nem do saldo do item no endereço: o
+      // excedente é estoque legítimo, não sobra duplicada.
+      let restante = ganhoQtd;
+      for(const l of info.locais){
+        if(restante <= 0) break;
+        if(!transitorios.has(l.local)) continue;
+        const q = Math.min(l.qtd, restante);
+        if(q <= 0) continue;
+        restante -= q;
+        // Valor do item NESTE endereço, como a 390 trouxe (fichas antigas, sem o
+        // valor, caem em quantidade x preço até a 390 ser reprocessada).
+        const val = l.valor!=null && l.qtd ? l.valor * q / l.qtd : q * preco;
+        if(!m.has(l.local)) m.set(l.local, {qtd:0, valor:0});
+        const g = m.get(l.local);
+        g.qtd += q; g.valor += val;
+        mi.set(l.local+'|'+k, {qtd:q, valor:val});
       }
     }
     // Rede de segurança: a duplicidade de um endereço nunca passa do valor dele.
@@ -1831,7 +1801,7 @@ function irRenderBasesAvulsas(){
 const IR_ALMOX = [
   // QRY0014 vem primeiro: diz quais endereços são transitórios (grupo TRAN).
   {id:'QRY0014', set:f=>{ IR.q14File = f; }, proc:()=>irProcessar14(), data:()=>IR.q14 && IR.q14.importadoEm},
-  {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm},
+  {id:'QRY0390', set:f=>{ IR.est390File = f; }, proc:()=>irProcessarEst390(), data:()=>IR.est390Ficha && IR.est390Ficha.importadoEm, forcar:1},
   // forcar: reprocessa o MESMO arquivo (mesma data de modificação) uma vez, mesmo
   // sem novidade no Almoxarifado — usado quando o processamento ganhou um dado que
   // só existe reprocessando o arquivo (ex.: o item por dia, pra abrir o detalhe no
