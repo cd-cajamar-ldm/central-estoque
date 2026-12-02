@@ -2411,3 +2411,8 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 .dx-skel{ height:290px; border-radius:10px; background:linear-gradient(90deg, var(--surface2, rgba(120,130,150,.10)) 0%, rgba(120,130,150,.04) 50%, var(--surface2, rgba(120,130,150,.10)) 100%); background-size:200% 100%; animation:dxSkel 1.4s ease-in-out infinite; }
 @keyframes dxSkel{ from{ background-position:100% 0; } to{ background-position:-100% 0; } }
 @media (prefers-reduced-motion: reduce){ .dx-skel{ animation:none; } }
+
+/* Dashboard: botão Report discreto no fim da página, canto direito */
+.dx-report{ display:flex; justify-content:flex-end; margin-top:4px; }
+.dx-report-bt{ border:1px solid var(--line); background:var(--surface); color:var(--ink-soft); font:600 11.5px Inter,system-ui,sans-serif; border-radius:999px; padding:5px 12px; cursor:pointer; }
+.dx-report-bt:hover{ color:#FE5000; border-color:#FE5000; }

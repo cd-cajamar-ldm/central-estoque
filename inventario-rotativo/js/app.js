@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v333';
+const IR_APP_VERSION = 'v334';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1408,6 +1408,7 @@ function irRenderDashboard(){
       ${irRenderLogTablePanel(ind)}
       ${irRenderContadosPorDiaPanel(ind)}
       ${irRenderDivergentesPorDiaPanel(ind)}
+      <div class="dx-report"><button type="button" class="dx-report-bt" onclick="irGerarRelatorioEmail()" title="Gera a imagem do boletim do ciclo e abre o e-mail com os destinatários salvos em Configurações">✉ Report</button></div>
     </div>
   </div>`;
 }
