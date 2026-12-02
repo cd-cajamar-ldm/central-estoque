@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v25';
+const IR_APP_VERSION = 'v26';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -1492,16 +1492,29 @@ const IR_BASES_FRESCOR = [
   {id:'QRY0014', rot:'Endereços',     lim:30},
   {id:'QRY410',  rot:'NET',           lim:24*7}
 ];
+// Data de cada relatório: a do ARQUIVO que o Almoxarifado entregou (config
+// 'transitorio-almox'); se este computador nunca recebeu arquivo novo de lá, usa o
+// momento em que o relatório foi processado no app. Relatório sem nenhuma data não
+// aparece (sem "sem arquivo" no topo).
+function irTransBaseData(id){
+  const d = (IR.almoxDatas||{})[id]; if(d) return d;
+  const iso = id==='QRY0390' ? ((IR.est390Ficha||{}).importadoEm || ((IR.est390Meta||{}).fonte==='390' ? IR.est390Meta.importadoEm : ''))
+    : id==='QRY0160' ? ((IR.est390Meta||{}).fonte==='160' ? IR.est390Meta.importadoEm : '')
+    : id==='QRY0014' ? (IR.q14||{}).importadoEm
+    : id==='QRY410' ? (IR.net410Data||{}).processedAt : '';
+  const t = iso ? Date.parse(iso) : 0;
+  return isNaN(t) ? 0 : t;
+}
 function irTransBasesHtml(){
-  const d = IR.almoxDatas || {}, agora = Date.now(), p2 = n=>String(n).padStart(2,'0');
+  const agora = Date.now(), p2 = n=>String(n).padStart(2,'0');
   const chips = IR_BASES_FRESCOR.map(b=>{
-    const t = d[b.id] || 0;
-    if(!t) return `<span class="rp-base rp-base-off"><i></i>${b.rot} <b>${b.id}</b> — sem arquivo</span>`;
+    const t = irTransBaseData(b.id);
+    if(!t) return '';
     const dt = new Date(t), h = (agora - t)/36e5;
     const cls = h <= b.lim ? 'ok' : (h <= b.lim*2 ? 'atencao' : 'atraso');
     return `<span class="rp-base rp-base-${cls}" title="${irEsc(dt.toLocaleString('pt-BR'))}"><i></i>${b.rot} <b>${b.id}</b> ${p2(dt.getDate())}/${p2(dt.getMonth()+1)} ${p2(dt.getHours())}:${p2(dt.getMinutes())}</span>`;
   }).join('');
-  return `<div class="rp-hero-bases"><span class="rp-hero-bases-lbl">Última atualização dos relatórios</span>${chips}</div>`;
+  return chips ? `<div class="rp-hero-bases"><span class="rp-hero-bases-lbl">Última atualização dos relatórios</span>${chips}</div>` : '';
 }
 function irTransBoletimHtml(classe){
   // Zera a cada render pra não acumular detalhe de tabelas antigas na memória.
