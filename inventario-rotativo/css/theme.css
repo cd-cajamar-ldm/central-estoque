@@ -2413,6 +2413,7 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 @media (prefers-reduced-motion: reduce){ .dx-skel{ animation:none; } }
 
 /* Dashboard: botão Report discreto no fim da página, canto direito */
-.dx-report{ display:flex; justify-content:flex-end; margin-top:4px; }
+.dx-report{ display:flex; justify-content:flex-end; margin-top:4px; padding-right:170px; } /* livre do controle de zoom fixo no canto */
+@media(max-width:700px){ .dx-report{ padding-right:0; justify-content:flex-start; } }
 .dx-report-bt{ border:1px solid var(--line); background:var(--surface); color:var(--ink-soft); font:600 11.5px Inter,system-ui,sans-serif; border-radius:999px; padding:5px 12px; cursor:pointer; }
 .dx-report-bt:hover{ color:#FE5000; border-color:#FE5000; }
