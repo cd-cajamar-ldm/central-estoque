@@ -227,6 +227,9 @@ async function irCarregarEssencial(){
     let pCiclo = null;
     if(IR.ciclos.length){
       IR.cicloAtivo = IR.ciclos.find(c=>irCicloStatus(c)==='aberto') || irCicloMaisNovo(IR.ciclos) || IR.ciclos[0];
+      // Números reais na hora: o Dashboard desenha com os indicadores (leves); só os
+      // quadros que precisam das contagens (Itens divergentes) se completam no lugar,
+      // sem redesenhar a tela.
       pCiclo = irLoadCicloData(IR.cicloAtivo.id, {rapido:true});
     }
     const [est390Meta, est390Ficha, boletimEmail, ign, audPrefixos, net410Anos] = await Promise.all([
@@ -258,7 +261,6 @@ async function irInit(){
   irUpdateThemeLabel();
   irApplyZoom(parseInt(localStorage.getItem('ir-zoom'), 10) || 100);
 
-  irMostrarFotoDash();
   await irPreCarregar();
   irMarca('dados locais lidos');
   irMostrarVersao();
@@ -271,6 +273,7 @@ async function irInit(){
   } catch(e){}
   irSwitchTab(irHashTab);
   irMarca('tela desenhada');
+  setTimeout(()=>{ IR._telaPronta = true; }, 800);
 
   // Daqui pra baixo nada segura a tela.
   if(IR.net410AnoSel){
@@ -297,9 +300,9 @@ async function irInit(){
   // Fora do try acima e sem await: se a pasta conectada falhar (permissão
   // revogada, política nova, arquivo só na nuvem), isso não pode impedir o app
   // de abrir — é conveniência, não dependência.
-  irPastaCarregar().catch(()=>{});
+  setTimeout(()=>irPastaCarregar().catch(()=>{}), 30000);
   // Almoxarifado da Oficina: QRY0390 / QRY0160 / QRY410 entram sozinhas (ver irAutoAlmox).
-  setTimeout(()=>{ irAutoAlmox(false); setInterval(()=>irAutoAlmox(false), 15*60*1000); }, 4000);
+  setTimeout(()=>{ irAutoAlmox(false); setInterval(()=>irAutoAlmox(false), 15*60*1000); }, 35000);
   // Chegou arquivo novo no Almoxarifado (em qualquer app da Oficina): processa na hora.
   try{ if(window.LDM_ALMOX && LDM_ALMOX.aoAtualizar) LDM_ALMOX.aoAtualizar(()=>setTimeout(()=>irAutoAlmox(false), 1500)); }catch(e){}
 }
@@ -581,7 +584,8 @@ function irSwitchTab(tab){
   if(filtroNetMes) filtroNetMes.hidden = true; // o mês fica dentro da Central de Ajustes
   if(netTab) irRenderNetTopFiltro();
   irRenderCycleBadge();
-  irRenderView();
+  IR._desenhoLivre = true; // troca de aba sempre desenha
+  try{ irRenderView(); } finally { IR._desenhoLivre = false; }
   irCloseSidebarMobile();
 }
 function irRenderCycleBadge(){
@@ -1233,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v330';
+const IR_APP_VERSION = 'v333';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -2694,7 +2698,7 @@ function irItensPorDiaMapa(){
 }
 function irRenderItensDivPorDia(rows, chart){
   const mapa = irItensPorDiaMapa();
-  if(!mapa) return `<div class="panel" id="dxItensDiv"><h3>Itens Divergentes</h3><p class="field-hint">Carregando itens do ciclo...</p></div>`;
+  if(!mapa) return `<div class="panel" id="dxItensDiv"><h3>Itens Divergentes</h3><div class="dx-skel" aria-hidden="true"></div></div>`;
   const comItens = rows.map(r=>({...r, itens:(mapa.get(r.dia)||{}).itens||0, itensTotal:(mapa.get(r.dia)||{}).itensTotal||0}));
   return chart.call(null, 'itens', 'itensTotal', irFmtInt, 'Itens Divergentes', 66, null, comItens).replace('<div class="panel">', '<div class="panel" id="dxItensDiv">');
 }
@@ -9164,4 +9168,52 @@ function irRenderDashProdSecao(){
     ${irDpTurno(d)}
     <div class="dp-grid">${irDpPlacar(d)}${irDpEquipe(d)}</div>
   </div>`;
+}
+
+/* ============================================================
+   REDESENHO ESTÁVEL
+   Tarefas automáticas (Almoxarifado, pasta conectada, nuvem, recálculo dos ciclos)
+   terminam a qualquer momento e pediam um redesenho da tela inteira — a tela
+   "rebobinava" e travava. Agora:
+   • pedido feito até 1,5 s depois de um clique/tecla do usuário → desenha (é ação dele);
+   • pedido de tarefa em segundo plano → não mexe na tela; aparece o aviso
+     "Dados novos · atualizar" (na Importação/Configurações desenha normal, para
+     acompanhar o progresso);
+   • vários pedidos seguidos viram um só, e a posição da rolagem é mantida.
+   ============================================================ */
+(function(){
+  const real = irRenderView;
+  let ultimoGesto = 0, agendado = false;
+  ['pointerdown','keydown','change','input'].forEach(ev=>document.addEventListener(ev, ()=>{ ultimoGesto = Date.now(); }, true));
+  const telasLivres = new Set(['importacao','configuracoes','gestaoInventario']);
+  function rolagens(){ const els = [document.scrollingElement, document.querySelector('.main'), document.getElementById('viewRoot')].filter(Boolean); return els.map(e=>[e, e.scrollTop]); }
+  function desenhar(){
+    agendado = false;
+    const pos = rolagens();
+    real();
+    pos.forEach(([e, t])=>{ if(e.scrollTop !== t) e.scrollTop = t; });
+  }
+  irRenderView = function(){
+    const doUsuario = Date.now() - ultimoGesto < 1500;
+    // Tela esperando algo carregar ("Carregando…", "Atualizando…"): desenha sempre.
+    const raiz = document.getElementById('viewRoot');
+    const esperando = raiz && raiz.textContent.length < 4000 && /Carregando|Atualizando|Buscando/.test(raiz.textContent);
+    if(IR._telaPronta && !doUsuario && !esperando && !telasLivres.has(IR.currentTab) && !IR._desenhoLivre){
+      IR._dadosNovos = true; irAvisoDadosNovos(); return;
+    }
+    if(agendado) return;
+    agendado = true;
+    (window.requestAnimationFrame || setTimeout)(desenhar);
+  };
+})();
+function irAvisoDadosNovos(){
+  let el = document.getElementById('irDadosNovos');
+  if(!el){
+    el = document.createElement('button');
+    el.id = 'irDadosNovos'; el.type = 'button'; el.className = 'ir-dados-novos';
+    el.textContent = 'Dados novos · atualizar';
+    el.onclick = ()=>{ IR._dadosNovos = false; el.hidden = true; IR._desenhoLivre = true; try{ irRenderView(); } finally { setTimeout(()=>{ IR._desenhoLivre = false; }, 50); } };
+    document.body.appendChild(el);
+  }
+  el.hidden = !IR._dadosNovos;
 }

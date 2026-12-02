@@ -1522,14 +1522,13 @@ function painelHtml(){
       var b64=r[6] ? bufB64(r[6]) : null;
       var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/</g,'\\u003c')+'</script>';
       var codigo=(r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
-      var loader="(async function(){var el=document.getElementById('snap'),txt;"+
-        "if(el.dataset.gz==='1'){var bin=atob(el.textContent.trim()),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);txt=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}else{txt=el.textContent;}"+
-        "window.RG_SNAPSHOT=JSON.parse(txt);window.LDM_SOMENTE_LEITURA=true;"+
-        "var s=document.createElement('script');s.textContent=document.getElementById('codigo').textContent;document.body.appendChild(s);window.rgIniciar();"+
-        "})().catch(function(e){document.getElementById('viewRoot').innerHTML='<p style=\"padding:30px;font:14px sans-serif\">Não foi possível abrir o painel ('+e.message+'). Use um navegador atualizado (Chrome, Edge ou Safari).</p>';});";
+      var loader="(function(){try{var el=document.getElementById('snap');"+
+        "if(typeof window.rgIniciar!=='function') throw new Error('o visualizador bloqueou o c\u00f3digo');"+
+        "window.RG_SNAPSHOT=JSON.parse(el.textContent);window.rgIniciar();"+
+        "}catch(e){document.getElementById('viewRoot').innerHTML='<p style=\"padding:30px;font:14px sans-serif;line-height:1.5\">N\u00e3o foi poss\u00edvel abrir o painel aqui ('+e.message+').<br>Baixe o arquivo e abra no navegador do computador (Chrome ou Edge): clique no arquivo com o bot\u00e3o direito, \u201cAbrir com\u201d e escolha o navegador. O Teams e a pr\u00e9via do e-mail n\u00e3o abrem este painel.</p>';}})();";
       return '<!doctype html><html lang="pt-BR" class="somente-leitura"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RG Reversa · Resultados '+dataBR(dados.em)+'</title>'+
         '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800&display=swap">'+
-        '<style>'+css[0]+'\n'+css[1]+'\n'+extra+'</style></head><body>'+body.innerHTML+snap+'<script type="text/plain" id="codigo">'+codigo+'</script><script>'+loader+'</script></body></html>';
+        '<style>'+css[0]+'\n'+css[1]+'\n'+extra+'</style></head><body>'+body.innerHTML+snap+'<script>window.RG_MODO_PAINEL=true;window.LDM_SOMENTE_LEITURA=true;</script><script id="codigo">'+codigo+'</script><script>'+loader+'</script></body></html>';
     });
   });
 }
@@ -1958,7 +1957,7 @@ function inicia(){
   aplicaZoom(zoomAtual());
   var v=$('sidebarVersao');
   if(v) v.textContent=RG.versaoTxt();
-  if(!window.RG_SNAPSHOT) RG.vigiaVersao('js/versao.js');
+  if(!window.RG_MODO_PAINEL) RG.vigiaVersao('js/versao.js');
   var h=''; try { h=decodeURIComponent(location.hash.slice(1)); } catch(e){}
   if(TABS[h]) S.tab=h;
   deriva(); render();

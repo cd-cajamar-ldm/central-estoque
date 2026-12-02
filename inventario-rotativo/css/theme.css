@@ -2400,3 +2400,14 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 .ca-base.atrasada{ background:#FE5000; border-color:#FE5000; }
 .ca-base-bt{ font:inherit; font-size:12px; font-weight:700; padding:3px 12px; border-radius:999px; border:1px solid #fff; background:#fff; color:#001A72; cursor:pointer; }
 .ca-base-obs{ font-size:11.5px; color:#D5DBF5; }
+
+/* Aviso de dados novos (tarefas automáticas não redesenham a tela sozinhas) */
+.ir-dados-novos{ position:fixed; right:max(20px, env(safe-area-inset-right,0px)); bottom:calc(64px + env(safe-area-inset-bottom,0px)); z-index:95; border:0; border-radius:999px; padding:9px 16px; background:#001A72; color:#fff; font:700 12.5px Inter,system-ui,sans-serif; box-shadow:0 10px 26px rgba(0,26,114,.35); cursor:pointer; }
+.ir-dados-novos::before{ content:''; display:inline-block; width:8px; height:8px; border-radius:50%; background:#FE5000; margin-right:8px; vertical-align:1px; }
+.ir-dados-novos:hover{ background:#0B2A9A; }
+.ir-dados-novos[hidden]{ display:none; }
+
+/* Quadro que completa sozinho logo após abrir (mesmo tamanho, sem pular a tela) */
+.dx-skel{ height:290px; border-radius:10px; background:linear-gradient(90deg, var(--surface2, rgba(120,130,150,.10)) 0%, rgba(120,130,150,.04) 50%, var(--surface2, rgba(120,130,150,.10)) 100%); background-size:200% 100%; animation:dxSkel 1.4s ease-in-out infinite; }
+@keyframes dxSkel{ from{ background-position:100% 0; } to{ background-position:-100% 0; } }
+@media (prefers-reduced-motion: reduce){ .dx-skel{ animation:none; } }
