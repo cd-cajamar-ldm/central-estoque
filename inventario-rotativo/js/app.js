@@ -1237,7 +1237,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v339';
+const IR_APP_VERSION = 'v340';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -3353,6 +3353,13 @@ async function irBaixarBoletimImagem(html, nomeArquivo, email){
       }
     }catch(clipErr){ /* segue só com o arquivo baixado */ }
 
+    // Por enquanto (pedido do usuário) só baixa e copia a imagem: não abre e-mail
+    // nem a tela de compartilhar. Para voltar a abrir o e-mail, troque para true.
+    const IR_ABRIR_EMAIL = false;
+    if(!IR_ABRIR_EMAIL){
+      irShowToast(copiou ? '✓ Imagem baixada e copiada — cole com Ctrl+V onde quiser.' : '✓ Imagem baixada na pasta Downloads.');
+      return;
+    }
     const numero = IR.cicloAtivo ? IR.cicloAtivo.numero : '';
     const assunto = (email && email.assunto) || `Boletim Inventário — Ciclo ${numero}`;
     let compartilhou = false;
