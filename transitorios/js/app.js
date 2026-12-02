@@ -13,14 +13,14 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v21';
+const IR_APP_VERSION = 'v22';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
   transEmail:null, transEmailAberto:false, transHistorico:null, _transSnapDia:null,
   div410Cache:null, _itemInfo:null, _itemInfoLoading:false,
   est390Ficha:null, est390File:null, est390Processing:false, est390Progress:{stage:'', pct:0},
-  q14:null, _q14Ids:null, q14File:null, q14Processing:false,
+  almoxDatas:{}, q14:null, _q14Ids:null, q14File:null, q14Processing:false,
   est160File:null, est160Processing:false, est160Progress:{stage:'', pct:0},
   net410File:null, net410Processing:false, net410Progress:{stage:'', pct:0},
   net410Anos:[], net410AnoSel:null, net410Data:null,
@@ -1468,6 +1468,27 @@ function irTransSvgHistorico(historico, campo, cor){
 /* Layout único do relatório: o boletim por e-mail e a tela do app usam esta mesma
    montagem (hero com KPIs, locais ofensores, um bloco por setor). `classe` troca só
    a largura: rp-page-wide é a folha fixa da imagem; rp-tela se adapta à janela. */
+/* Última atualização de cada relatório: a data do ARQUIVO que o Almoxarifado entregou
+   (e que o app processou), não a hora em que alguém abriu a tela. A bolinha diz se
+   está em dia: estoque (QRY0390) a cada 2 h, tempo parado e endereços (QRY0160 e
+   QRY0014) uma vez por dia, NET (QRY410) até 7 dias. */
+const IR_BASES_FRESCOR = [
+  {id:'QRY0390', rot:'Estoque',       lim:4},
+  {id:'QRY0160', rot:'Tempo parado',  lim:30},
+  {id:'QRY0014', rot:'Endereços',     lim:30},
+  {id:'QRY410',  rot:'NET',           lim:24*7}
+];
+function irTransBasesHtml(){
+  const d = IR.almoxDatas || {}, agora = Date.now(), p2 = n=>String(n).padStart(2,'0');
+  const chips = IR_BASES_FRESCOR.map(b=>{
+    const t = d[b.id] || 0;
+    if(!t) return `<span class="rp-base rp-base-off"><i></i>${b.rot} <b>${b.id}</b> — sem arquivo</span>`;
+    const dt = new Date(t), h = (agora - t)/36e5;
+    const cls = h <= b.lim ? 'ok' : (h <= b.lim*2 ? 'atencao' : 'atraso');
+    return `<span class="rp-base rp-base-${cls}" title="${irEsc(dt.toLocaleString('pt-BR'))}"><i></i>${b.rot} <b>${b.id}</b> ${p2(dt.getDate())}/${p2(dt.getMonth()+1)} ${p2(dt.getHours())}:${p2(dt.getMinutes())}</span>`;
+  }).join('');
+  return `<div class="rp-hero-bases"><span class="rp-hero-bases-lbl">Última atualização dos relatórios</span>${chips}</div>`;
+}
 function irTransBoletimHtml(classe){
   // Zera a cada render pra não acumular detalhe de tabelas antigas na memória.
   if(classe === 'rp-tela') IR._transTip = [];
@@ -1490,6 +1511,7 @@ function irTransBoletimHtml(classe){
         <div><span class="rp-hero-kpi-lbl">Endereços</span><strong>${irFmtInt(c.nLocais)}</strong></div>
         <div><span class="rp-hero-kpi-lbl">Setores</span><strong>${irFmtInt(setores.length)}</strong></div>
       </div>
+      ${irTransBasesHtml()}
     </div>
     <div class="rp-body">
       ${classe==='rp-tela' ? '' : irTransRenderOfensores(ofensores)}
@@ -1600,6 +1622,7 @@ function irProcessar14(){
         if(window.LDM_NUVEM) LDM_NUVEM.marcar();
         IR.q14Processing = false; worker.terminate();
         irTransCarregaQ14(await irGetConfig('transitorio-q14'));
+    IR.almoxDatas = await irGetConfig('transitorio-almox') || {};
         IR.q14File = null; IR._transGanhos = null;
         irShowToast(irFmtInt(msg.tran)+' endereços transitórios (grupo TRANS) na QRY0014.');
         irRenderView(); resolve(true);
@@ -1804,6 +1827,7 @@ async function irAutoAlmox(manual){
       await irSetConfig('transitorio-almox', usados);
       if(ok) feitos++;
     }
+    IR.almoxDatas = usados;
     if(feitos && window.LDM_NUVEM) LDM_NUVEM.marcar();
     if(manual && !feitos) irShowToast('Nada novo no Almoxarifado: as bases já estão em dia.');
   }catch(e){
