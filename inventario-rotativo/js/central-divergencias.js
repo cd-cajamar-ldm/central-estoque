@@ -290,7 +290,7 @@ function irRenderCentralDivergencias(){
   const cabMd = `<div class="ca-md ca-md-h"><span>Item</span><span></span><span>${lbl}</span><span>Ano</span></div>`;
   const gTop = irCaPainel('Itens mais divergentes', `<div class="ca-md2"><div><div class="ca-md-tit p">Maiores faltas</div>${cabMd}${lado(topP)}</div><div><div class="ca-md-tit g">Maiores sobras</div>${cabMd}${lado(topG)}</div></div>
     <div class="cmp-legend ca-md-leg">${Object.entries(IR_CA_CL).map(([k,[t,c]])=>irCaLeg(c,t)).join('')}<span><span class="ca-leg-tick"></span>Net do ano</span></div>`,
-    `<label class="ca-md-met">Ver <select onchange="irCdSetMtop(this.value)"><option value="v" ${mt==='v'?'selected':''}>Valor (R$)</option><option value="q" ${mt==='q'?'selected':''}>Peças</option></select></label>`);
+    `<label class="ca-md-met"><select aria-label="Valor ou peças" onchange="irCdSetMtop(this.value)"><option value="v" ${mt==='v'?'selected':''}>Valor (R$)</option><option value="q" ${mt==='q'?'selected':''}>Peças</option></select></label>`);
   let gDia = '';
   if(S.meses.length){
     const pd = new Map(); base.filter(l=>S.meses.includes(l.mes)).forEach(l=>pd.set(l.dia, (pd.get(l.dia)||0)+irCdVal(l)));
