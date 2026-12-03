@@ -50,13 +50,14 @@ async function irCdCarregar(){
     IR.divEscopoDados = null;
     await irCarregarDivEscopo();
     const ciclos = irDivCiclosDoAno(ano);
-    const locais = new Map(), usr = new Map();
+    const locais = new Map(), usr = new Map(), obs = new Map();
     for(const c of ciclos){
       const ls = await irGetByCiclo(IR_STORES.locais, c.id);
       for(const l of ls) if(l.idLocal && !locais.has(l.idLocal)) locais.set(l.idLocal, {desc:l.descricao||'', rua:irRuaDoLocal(l), setor:String(l.x1||'').trim(), classe:String(l.classeLocal||l.grupoClasse||'').trim()});
       const cs = c.id===(IR.cicloAtivo||{}).id && IR._cicloPesadoId===c.id ? IR.contagens : await irGetByCiclo(IR_STORES.contagens, c.id);
       const rod = new Map();
       for(const k of cs){
+        if(k.obsInventario){ const cho = c.id+'|'+k.local+'|'+k.inventario; if(!obs.has(cho)) obs.set(cho, String(k.obsInventario).trim()); }
         if(!(k.idConferencia>=2) || !k.usuario || k.liquidada===false) continue;
         const ch = c.id+'|'+k.local+'|'+k.inventario;
         const at = rod.get(ch);
@@ -64,7 +65,7 @@ async function irCdCarregar(){
       }
       rod.forEach((v,k)=>usr.set(k, v.u));
     }
-    IR._cdCtx = {ano, locais, usr};
+    IR._cdCtx = {ano, locais, usr, obs};
     IR._cdCache = null;
   }catch(e){ console.warn('Central de Divergências: falha ao carregar', e); IR._cdCtx = {ano, locais:new Map(), usr:new Map()}; }
   finally{ IR._cdCarregando = false; }
@@ -88,6 +89,7 @@ function irCdLinhasAno(){
       rua:lo.rua||'(sem rua)', setor:lo.setor||'(sem setor)', classe:lo.classe||'(sem classe)',
       usr:ctx.usr.get(d.cicloId+'|'+d.local+'|'+d.inventario) || '(sem usuário)',
       mot: cod + (leg.get(cod) ? ' · '+leg.get(cod) : ''), cod, inv:d.inventario||'',
+      obs: (ctx.obs && ctx.obs.get(d.cicloId+'|'+d.local+'|'+d.inventario)) || d.obsInventario || (leg.get(cod) ? cod+' - '+leg.get(cod) : ''),
       dia, mes:dia.slice(0,7), v:irDivValorDa(d).valor, q:d.diferenca
     });
   }
@@ -104,6 +106,7 @@ function irCdSetDia(dd){ const S = IR.cdS; const i = S.dias.indexOf(dd); if(i>=0
 function irCdLimparDias(){ IR.cdS.dias = []; irRenderView(); }
 function irCdSetF(k, v){ const f = IR.cdS.f; if(f[k]===v) delete f[k]; else f[k] = v; irRenderView(); }
 function irCdTiraF(k){ delete IR.cdS.f[k]; irRenderView(); }
+function irCdSetMtop(m){ IR.cdS.mtop = m; irRenderView(); }
 function irCdSetMet(m){ IR.cdS.met = m; irRenderView(); }
 function irCdSetTipo(t){ IR.cdS.tipo = t; irRenderView(); }
 function irCdSetVisao(v){ IR.cdS.visao = v; IR.cdS.ord = {c:'v', d:1}; irRenderView(); }
@@ -167,8 +170,8 @@ function irCdFicha(titulo, sub, tag, linhas, colsLocal){
     <div class="ca-dr-h"><button type="button" onclick="irCdFechar()">✕</button><span class="mono">${irEsc(tag)}</span><b>${irEsc(titulo)}</b><small>${irEsc(sub)}</small></div>
     <div class="ca-dr-b">
       <div class="ca-dr-k"><div><span>Net do ano</span><b style="color:${irCaCor(a)}">${irCdR(a)}</b></div><div><span>Faltou no ano</span><b style="color:#FE5000">${irCdR(neg)}</b></div><div><span>Sobrou no ano</span><b style="color:#001A72">${irCdR(pos, true)}</b></div></div>
-      <div class="ca-tab"><table><thead><tr><th>Data</th>${colsLocal?'<th>Local</th><th>Endereço</th>':'<th>Item</th><th>Descrição</th>'}<th>Obs</th><th>Inventário</th><th>Usuário</th><th class="num">Qtd</th><th class="num">Valor</th><th class="num">Acumulado</th></tr></thead><tbody>
-      ${linhas.map(l=>{ ac += irCdVal(l); return `<tr><td>${l.dia.slice(8,10)}/${l.dia.slice(5,7)}</td>${colsLocal?`<td class="mono">${irEsc(l.local)}</td><td>${irEsc(l.end||'—')}</td>`:`<td class="mono">${irEsc(l.item)}</td><td>${irEsc(l.nome)}</td>`}<td title="${irEsc(l.mot)}">${irEsc(l.cod)}</td><td class="mono">${irEsc(l.inv)}</td><td>${irEsc(irProdNome(l.usr))}</td>
+      <div class="ca-tab"><table><thead><tr><th>Data</th>${colsLocal?'<th>Local</th><th>Endereço</th>':'<th>Item</th><th>Descrição</th>'}<th>Obs</th><th>Observação</th><th>Inventário</th><th>Usuário</th><th class="num">Qtd</th><th class="num">Valor</th><th class="num">Acumulado</th></tr></thead><tbody>
+      ${linhas.map(l=>{ ac += irCdVal(l); return `<tr><td>${l.dia.slice(8,10)}/${l.dia.slice(5,7)}</td>${colsLocal?`<td class="mono">${irEsc(l.local)}</td><td>${irEsc(l.end||'—')}</td>`:`<td class="mono">${irEsc(l.item)}</td><td>${irEsc(l.nome)}</td>`}<td title="${irEsc(l.mot)}">${irEsc(l.cod)}</td><td class="cd-obs" title="${irEsc(l.obs||'')}">${irEsc(l.obs||'—')}</td><td class="mono">${irEsc(l.inv)}</td><td>${irEsc(irProdNome(l.usr))}</td>
         <td class="num" style="color:${irCaCor(l.q)}">${l.q>0?'+':''}${Math.round(l.q).toLocaleString('pt-BR')}</td><td class="num" style="color:${irCaCor(l.v)}">${(l.v<0?'−':'+')+'R$ '+Math.round(Math.abs(l.v)).toLocaleString('pt-BR')}</td><td class="num" style="color:${irCaCor(ac)}">${irCdR(ac)}</td></tr>`; }).join('')}
       </tbody></table></div>
     </div></div>`;
@@ -270,15 +273,24 @@ function irRenderCentralDivergencias(){
   const comQtd = fn=>{ const met = IR.caS.met; IR.caS.met = S.met; try{ return fn(); } finally{ IR.caS.met = met; } };
   const gMes = irCaPainel('NET', irFluid('cdMes', w=>comoCd(comQtd(()=>irCaMesesSvg(rowsMes, w, S.meses, netAno))), 270),
     irCaLeg('#001A72','sobra')+irCaLeg('#FE5000','falta')+irCaLeg('var(--ca-linha)','acumulado',true));
+  // Filtro próprio do painel: Valor (R$) ou Peças, independente do resto da tela.
+  const mt = S.mtop==='q' ? 'q' : 'v';
+  const fmtMd = v=>{ const sg = v<0?'−':(v>0?'+':''), a = Math.abs(v||0);
+    if(mt==='q') return sg+Math.round(a).toLocaleString('pt-BR')+' pç';
+    if(a>=1e6) return sg+'R$ '+(a/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' mi';
+    if(a>=1e3) return sg+'R$ '+(a/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil';
+    return sg+'R$ '+Math.round(a).toLocaleString('pt-BR'); };
+  const itMd = itens.map(x=>({...x, v: mt==='q' ? x.vq : x.vr, a: mt==='q' ? x.aq : x.ar}));
   const lado = (lst)=>{ const mx = Math.max(1, ...lst.map(x=>Math.abs(x.v)), ...lst.map(x=>Math.abs(x.a)));
     return lst.length ? lst.map(x=>`<div class="ca-md" onclick="irCdAbrirItem('${irEsc(x.item)}')" title="${irEsc(x.item)} — ${irEsc(x.nome)} · ${IR_CA_CL[x.c][0]}">
       <span class="ca-md-n"><b>${irEsc(x.item)}</b> ${irEsc(x.nome)}</span>
       <div class="ca-md-t"><i style="width:${(Math.abs(x.v)/mx*100).toFixed(1)}%;background:${IR_CA_CL[x.c][1]}"></i>${x.a && Math.sign(x.a)===Math.sign(x.v)?`<em style="left:${(Math.min(Math.abs(x.a),mx)/mx*100).toFixed(1)}%"></em>`:''}</div>
-      <b style="color:${irCaCor(x.v)}">${irCdK(x.v)}</b><b class="ca-md-a" style="color:${irCaCor(x.a)}">${x.a?irCdK(x.a):'0'}</b></div>`).join('') : '<p class="field-hint">Nenhum.</p>'; };
-  const topP = itens.filter(x=>x.v<0).sort((a,b)=>a.v-b.v).slice(0,8), topG = itens.filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,8);
+      <b style="color:${irCaCor(x.v)}">${fmtMd(x.v)}</b><b class="ca-md-a" style="color:${irCaCor(x.a)}">${fmtMd(x.a)}</b></div>`).join('') : '<p class="field-hint">Nenhum.</p>'; };
+  const topP = itMd.filter(x=>x.v<0).sort((a,b)=>a.v-b.v).slice(0,8), topG = itMd.filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,8);
   const cabMd = `<div class="ca-md ca-md-h"><span>Item</span><span></span><span>${lbl}</span><span>Ano</span></div>`;
   const gTop = irCaPainel('Itens mais divergentes', `<div class="ca-md2"><div><div class="ca-md-tit p">Maiores faltas</div>${cabMd}${lado(topP)}</div><div><div class="ca-md-tit g">Maiores sobras</div>${cabMd}${lado(topG)}</div></div>
-    <div class="cmp-legend ca-md-leg">${Object.entries(IR_CA_CL).map(([k,[t,c]])=>irCaLeg(c,t)).join('')}<span><span class="ca-leg-tick"></span>Net do ano</span></div>`);
+    <div class="cmp-legend ca-md-leg">${Object.entries(IR_CA_CL).map(([k,[t,c]])=>irCaLeg(c,t)).join('')}<span><span class="ca-leg-tick"></span>Net do ano</span></div>`,
+    `<label class="ca-md-met">Ver <select onchange="irCdSetMtop(this.value)"><option value="v" ${mt==='v'?'selected':''}>Valor (R$)</option><option value="q" ${mt==='q'?'selected':''}>Peças</option></select></label>`);
   let gDia = '';
   if(S.meses.length){
     const pd = new Map(); base.filter(l=>S.meses.includes(l.mes)).forEach(l=>pd.set(l.dia, (pd.get(l.dia)||0)+irCdVal(l)));

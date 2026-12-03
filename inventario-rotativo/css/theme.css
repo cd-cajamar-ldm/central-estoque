@@ -2260,10 +2260,12 @@ th.th-ord:hover{ filter:brightness(1.12); }
 .ca-md2{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
 .ca-md-tit{ font-size:11.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; margin-bottom:6px; }
 .ca-md-tit.p{ color:#FE5000; } .ca-md-tit.g{ color:#001A72; }
-.ca-md{ display:grid; grid-template-columns:minmax(0,1.3fr) minmax(40px,1fr) 52px 52px; gap:6px; align-items:center; font-size:11.5px; padding:3px 4px; border-radius:6px; cursor:pointer; }
+.ca-md{ display:grid; grid-template-columns:minmax(0,1.3fr) minmax(40px,1fr) 78px 78px; gap:6px; align-items:center; font-size:11.5px; padding:3px 4px; border-radius:6px; cursor:pointer; }
 .ca-md:hover{ background:color-mix(in srgb, #FE5000 8%, var(--surface)); }
 .ca-md-h{ cursor:default; font-size:10px; font-weight:800; color:var(--ink-soft); text-transform:uppercase; }
 .ca-md-h:hover{ background:none; }
+.ca-md-met{ display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--ink-soft); }
+.ca-md-met select{ padding:3px 6px; font-size:12px; font-weight:700; }
 .ca-md-h span:nth-child(3), .ca-md-h span:nth-child(4){ text-align:right; }
 .ca-md-n{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--ink); }
 .ca-md-n b{ font-family:ui-monospace,monospace; color:var(--ink-soft); }
@@ -2417,3 +2419,6 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 @media(max-width:700px){ .dx-report{ padding-right:0; justify-content:flex-start; } }
 .dx-report-bt{ border:1px solid var(--line); background:var(--surface); color:var(--ink-soft); font:600 11.5px Inter,system-ui,sans-serif; border-radius:999px; padding:5px 12px; cursor:pointer; }
 .dx-report-bt:hover{ color:#FE5000; border-color:#FE5000; }
+
+/* Ficha do item (Divergências): observação completa do inventário */
+.ca-dr .cd-obs{ max-width:170px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
