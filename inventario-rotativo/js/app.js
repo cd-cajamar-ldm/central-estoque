@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v343';
+const IR_APP_VERSION = 'v344';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -9275,7 +9275,11 @@ function irRenderDashProdSecao(){
     (window.requestAnimationFrame || setTimeout)(desenhar);
   };
 })();
+/* O aviso "Dados novos · atualizar" foi ocultado a pedido do usuário: os dados
+   novos entram sozinhos na próxima troca de aba ou ação na tela. */
+const IR_MOSTRAR_AVISO_DADOS_NOVOS = false;
 function irAvisoDadosNovos(){
+  if(!IR_MOSTRAR_AVISO_DADOS_NOVOS) return;
   let el = document.getElementById('irDadosNovos');
   if(!el){
     el = document.createElement('button');
