@@ -808,7 +808,7 @@ const IR_FILE_TYPES = [
   {key:'f390', label:'QRY0390', desc:'Estoque por Local (opcional)', pattern:IR_PAT.p390, optional:true},
   {key:'f843', label:'QRY0843', desc:'Produtividade (peças, locais, itens e divergências)', pattern:IR_PAT.p843},
   {key:'fCong', label:'Base Congelada', desc:'Locais congelados do ciclo (planilha manual)', pattern:IR_PAT.pCong},
-  {key:'f278', label:'SIGEQ278', desc:'Preço de custo/compra por item', pattern:IR_PAT.p278},
+  {key:'f278', label:'SIGEQ278', desc:'Preço de custo/compra por item (automático do Almoxarifado)', pattern:IR_PAT.p278, optional:true},
   {key:'f051', label:'ZBIQ0051', desc:'Item pai x componente (kits/múltiplos), S/N de valoração', pattern:IR_PAT.p051}
 ];
 // Slots que aceitam vários arquivos dentro do MESMO ciclo (concatenados e deduplicados
@@ -887,7 +887,7 @@ function irRenderImportacao(){
         <span>Cada arquivo é reconhecido pelo nome e vai pro lugar certo, inclusive quando vem em partes. Ou clique pra escolher.</span>
       </div>
       ${faltando.length ? '' : `<p class="field-hint imp-pronto">Todas as planilhas obrigatórias estão aqui.</p>`}
-      <div class="imp-lista">${IR_FILE_TYPES.filter(t=>t.key!=='f390').map(linha).join('')}</div>
+      <div class="imp-lista">${IR_FILE_TYPES.filter(t=>t.key!=='f390' && t.key!=='f278').map(linha).join('')}</div>
       ${irRenderCicloDetectado()}
       <div class="two-col" style="margin-top:4px;">
         <div><label>Número do ciclo</label><input type="number" id="ir-inp-ciclo" min="1" value="${(()=>{
@@ -1100,7 +1100,24 @@ function irOnPickMultiAll(fileList){
    precisa rodar vários ciclos em fila, um atrás do outro, sem ler input nenhum.
    Devolve uma promessa que resolve true/false — é o que a fila espera pra saber
    se continua ou para. */
-function irProcessarCiclo(op){
+/* SIGEQ278 (custo dos itens) vem sozinha da prateleira do Almoxarifado da Oficina.
+   Só usa arquivo importado à mão quando ele existe; sem ele, busca no Almoxarifado. */
+async function irAlmoxArquivos(id){
+  const A = window.LDM_ALMOX; if(!A) return [];
+  try{
+    const p = await A.pacote(id);
+    return (p.arquivos||[]).filter(a=>a && a.blob).map(a=>new File([a.blob], a.nome, {lastModified:a.modificado}));
+  }catch(e){ return []; }
+}
+async function irProcessarCiclo(op){
+  if(IR.processing) return false;
+  if(!(op.files278||[]).some(Boolean)){
+    const doAlmox = await irAlmoxArquivos('SIGEQ278');
+    if(doAlmox.length) op = Object.assign({}, op, {files278: doAlmox});
+  }
+  return irProcessarCicloArquivos(op);
+}
+function irProcessarCicloArquivos(op){
   if(IR.processing) return Promise.resolve(false);
   const files843 = (op.files843||[]).filter(Boolean), filesCong = (op.filesCong||[]).filter(Boolean),
         files278 = (op.files278||[]).filter(Boolean), files051 = (op.files051||[]).filter(Boolean);
@@ -1113,7 +1130,7 @@ function irProcessarCiclo(op){
     const faltam = [];
     if(!files843.length) faltam.push('QRY0843');
     if(!filesCong.length) faltam.push('Base Congelada');
-    if(!files278.length) faltam.push('SIGEQ278');
+    if(!files278.length) faltam.push('SIGEQ278 (não está no Almoxarifado)');
     if(!files051.length) faltam.push('ZBIQ0051');
     irShowToast('Ciclo '+(op.numero||'?')+': não achei '+faltam.join(', ')+' pra processar.', true);
     return Promise.resolve(false);
@@ -1237,7 +1254,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v341';
+const IR_APP_VERSION = 'v343';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1928,7 +1945,7 @@ function irRenderPorRuaPanel(ind){
     <h3>Resumo por Rua</h3>
     <p class="panel-sub">Locais orçados x contados (coluna X1 da base congelada), peças e acurácias por rua.</p>
     ${totalPendentes>0 ? `<div class="form-actions pend-acoes" style="margin:0 0 12px;">
-        <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">📤 Baixar locais pendentes (${irFmtInt(totalPendentes)})</button>
+        <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">${(()=>{ const m = comPendente.filter(r=>!IR.pendDesmarcadas.has(r.chave)); const n = m.reduce((t,r)=>t+r.locaisPendentes,0); return '📤 Baixar locais pendentes ('+irFmtInt(n)+')'+(m.length && m.length<comPendente.length ? ' · '+m.length+' de '+comPendente.length+' ruas' : ''); })()}</button>
         ${comPendente.length>1?`<button class="btn-link" onclick="irPendMarcarTodas(false)">Limpar seleção</button>`:''}
       </div>
       ${podeExportar?'':`<p class="field-hint" style="margin:-4px 0 12px;">A lista endereço a endereço precisa da base congelada deste ciclo, que não está salva — reprocesse o ciclo na Importação para liberar o download.</p>`}`
@@ -1937,7 +1954,7 @@ function irRenderPorRuaPanel(ind){
       <thead>
         <tr class="grupo"><th colspan="3" class="grupo-cor">Região</th><th colspan="4">Locais</th><th colspan="2">Peças</th><th colspan="3">Acurácias</th></tr>
         <tr class="cols">
-          <th class="pend-col">${totalPendentes>0?'<input type="checkbox" checked onchange="irPendMarcarTodas(this.checked)" title="Marcar/desmarcar todas">':''}</th>
+          <th class="pend-col">${totalPendentes>0?`<input type="checkbox" ${comPendente.some(r=>IR.pendDesmarcadas.has(r.chave))?'':'checked'} onchange="irPendMarcarTodas(this.checked)" title="Marcar/desmarcar todas">`:''}</th>
           ${irThOrd('resumoRua','rua','Rua')}${irThOrd('resumoRua','tipo','Tipo')}${irThOrd('resumoRua','locaisOrcados','Orçados')}${irThOrd('resumoRua','locaisContados','Contados')}${irThOrd('resumoRua','locaisDivergentes','Divergentes')}${irThOrd('resumoRua','locaisPendentes','Pendentes')}
           ${irThOrd('resumoRua','pecasContadas','Contadas')}${irThOrd('resumoRua','pecasDivergentes','Divergentes')}
           ${irThOrd('resumoRua','acuraciaPecas','Peças')}${irThOrd('resumoRua','acuraciaPosicoes','Posições')}${irThOrd('resumoRua','acuraciaValor','Valor')}
@@ -1948,7 +1965,7 @@ function irRenderPorRuaPanel(ind){
              desabilitada. Antes a linha sem pendente vinha sem caixa nenhuma, e a
              coluna ficava com buracos que parecem falha de renderização. */''}
         <td class="pend-col">${r.locaisPendentes>0
-          ? `<input type="checkbox" class="pend-chk" checked value="${irEsc(r.chave)}" data-pend="${r.locaisPendentes}" onchange="irPendAtualizarBotao()">`
+          ? `<input type="checkbox" class="pend-chk" ${IR.pendDesmarcadas.has(r.chave)?'':'checked'} value="${irEsc(r.chave)}" data-pend="${r.locaisPendentes}" onchange="irPendMarcar(this)">`
           : `<input type="checkbox" disabled title="Nenhum local pendente nesta rua">`}</td>
         <td class="mono">${irEsc(r.rua)}</td>
         <td>${r.tipo ? {picking:'Picking', nao:'Não picking', sem:'Sem classe'}[r.tipo] : ''}</td>
@@ -7796,8 +7813,17 @@ function irPendAtualizarBotao(){
     + (marcadas && marcadas<todas ? ' · '+marcadas+' de '+todas+' ruas' : '');
   btn.disabled = n === 0;
 }
+/* A escolha fica guardada fora da tela: a tabela é redesenhada quando chegam
+   dados novos, e antes disso cada redesenho voltava todas as ruas para marcadas. */
+IR.pendDesmarcadas = IR.pendDesmarcadas || new Set();
+function irPendMarcar(el){
+  if(el.checked) IR.pendDesmarcadas.delete(el.value); else IR.pendDesmarcadas.add(el.value);
+  const cab = document.querySelector('thead .pend-col input');
+  if(cab) cab.checked = !document.querySelector('.pend-chk:not(:checked)');
+  irPendAtualizarBotao();
+}
 function irPendMarcarTodas(marcar){
-  document.querySelectorAll('.pend-chk').forEach(c=>{ c.checked = !!marcar; });
+  document.querySelectorAll('.pend-chk').forEach(c=>{ c.checked = !!marcar; if(marcar) IR.pendDesmarcadas.delete(c.value); else IR.pendDesmarcadas.add(c.value); });
   const cab = document.querySelector('thead .pend-col input');
   if(cab) cab.checked = !!marcar;
   irPendAtualizarBotao();
