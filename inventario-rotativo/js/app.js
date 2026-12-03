@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v342';
+const IR_APP_VERSION = 'v343';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1945,7 +1945,7 @@ function irRenderPorRuaPanel(ind){
     <h3>Resumo por Rua</h3>
     <p class="panel-sub">Locais orçados x contados (coluna X1 da base congelada), peças e acurácias por rua.</p>
     ${totalPendentes>0 ? `<div class="form-actions pend-acoes" style="margin:0 0 12px;">
-        <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">📤 Baixar locais pendentes (${irFmtInt(totalPendentes)})</button>
+        <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">${(()=>{ const m = comPendente.filter(r=>!IR.pendDesmarcadas.has(r.chave)); const n = m.reduce((t,r)=>t+r.locaisPendentes,0); return '📤 Baixar locais pendentes ('+irFmtInt(n)+')'+(m.length && m.length<comPendente.length ? ' · '+m.length+' de '+comPendente.length+' ruas' : ''); })()}</button>
         ${comPendente.length>1?`<button class="btn-link" onclick="irPendMarcarTodas(false)">Limpar seleção</button>`:''}
       </div>
       ${podeExportar?'':`<p class="field-hint" style="margin:-4px 0 12px;">A lista endereço a endereço precisa da base congelada deste ciclo, que não está salva — reprocesse o ciclo na Importação para liberar o download.</p>`}`
@@ -1954,7 +1954,7 @@ function irRenderPorRuaPanel(ind){
       <thead>
         <tr class="grupo"><th colspan="3" class="grupo-cor">Região</th><th colspan="4">Locais</th><th colspan="2">Peças</th><th colspan="3">Acurácias</th></tr>
         <tr class="cols">
-          <th class="pend-col">${totalPendentes>0?'<input type="checkbox" checked onchange="irPendMarcarTodas(this.checked)" title="Marcar/desmarcar todas">':''}</th>
+          <th class="pend-col">${totalPendentes>0?`<input type="checkbox" ${comPendente.some(r=>IR.pendDesmarcadas.has(r.chave))?'':'checked'} onchange="irPendMarcarTodas(this.checked)" title="Marcar/desmarcar todas">`:''}</th>
           ${irThOrd('resumoRua','rua','Rua')}${irThOrd('resumoRua','tipo','Tipo')}${irThOrd('resumoRua','locaisOrcados','Orçados')}${irThOrd('resumoRua','locaisContados','Contados')}${irThOrd('resumoRua','locaisDivergentes','Divergentes')}${irThOrd('resumoRua','locaisPendentes','Pendentes')}
           ${irThOrd('resumoRua','pecasContadas','Contadas')}${irThOrd('resumoRua','pecasDivergentes','Divergentes')}
           ${irThOrd('resumoRua','acuraciaPecas','Peças')}${irThOrd('resumoRua','acuraciaPosicoes','Posições')}${irThOrd('resumoRua','acuraciaValor','Valor')}
@@ -1965,7 +1965,7 @@ function irRenderPorRuaPanel(ind){
              desabilitada. Antes a linha sem pendente vinha sem caixa nenhuma, e a
              coluna ficava com buracos que parecem falha de renderização. */''}
         <td class="pend-col">${r.locaisPendentes>0
-          ? `<input type="checkbox" class="pend-chk" checked value="${irEsc(r.chave)}" data-pend="${r.locaisPendentes}" onchange="irPendAtualizarBotao()">`
+          ? `<input type="checkbox" class="pend-chk" ${IR.pendDesmarcadas.has(r.chave)?'':'checked'} value="${irEsc(r.chave)}" data-pend="${r.locaisPendentes}" onchange="irPendMarcar(this)">`
           : `<input type="checkbox" disabled title="Nenhum local pendente nesta rua">`}</td>
         <td class="mono">${irEsc(r.rua)}</td>
         <td>${r.tipo ? {picking:'Picking', nao:'Não picking', sem:'Sem classe'}[r.tipo] : ''}</td>
@@ -7813,8 +7813,17 @@ function irPendAtualizarBotao(){
     + (marcadas && marcadas<todas ? ' · '+marcadas+' de '+todas+' ruas' : '');
   btn.disabled = n === 0;
 }
+/* A escolha fica guardada fora da tela: a tabela é redesenhada quando chegam
+   dados novos, e antes disso cada redesenho voltava todas as ruas para marcadas. */
+IR.pendDesmarcadas = IR.pendDesmarcadas || new Set();
+function irPendMarcar(el){
+  if(el.checked) IR.pendDesmarcadas.delete(el.value); else IR.pendDesmarcadas.add(el.value);
+  const cab = document.querySelector('thead .pend-col input');
+  if(cab) cab.checked = !document.querySelector('.pend-chk:not(:checked)');
+  irPendAtualizarBotao();
+}
 function irPendMarcarTodas(marcar){
-  document.querySelectorAll('.pend-chk').forEach(c=>{ c.checked = !!marcar; });
+  document.querySelectorAll('.pend-chk').forEach(c=>{ c.checked = !!marcar; if(marcar) IR.pendDesmarcadas.delete(c.value); else IR.pendDesmarcadas.add(c.value); });
   const cab = document.querySelector('thead .pend-col input');
   if(cab) cab.checked = !!marcar;
   irPendAtualizarBotao();
