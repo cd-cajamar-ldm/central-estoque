@@ -1889,10 +1889,10 @@ const IR_TELAS = {
 function irAtualizaTopo(){
   const el = document.getElementById('topAtualizacao');
   if(!el) return;
-  const t = IR.est390Meta && IR.est390Meta.importadoEm ? new Date(IR.est390Meta.importadoEm) : null;
-  if(!t || isNaN(t)){ el.textContent = ''; return; }
-  const p2 = n=>String(n).padStart(2,'0');
-  el.textContent = 'Ult. Atualização '+p2(t.getHours())+':'+p2(t.getMinutes())+' '+p2(t.getDate())+'/'+p2(t.getMonth()+1)+'/'+t.getFullYear();
+  // Selo padrão da Oficina (../vendor/ult-atualizacao.js): data em que o estoque (QRY0390/0160) foi carregado.
+  const quando = IR.est390Meta && IR.est390Meta.importadoEm || '';
+  if(window.LDM_ULT_ATUALIZACAO) LDM_ULT_ATUALIZACAO.set(el, quando);
+  else el.textContent = '';
 }
 function irRenderView(){
   const raiz = document.getElementById('viewRoot');

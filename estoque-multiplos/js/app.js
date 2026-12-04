@@ -369,11 +369,20 @@
       '</svg></figure>';
   }
 
+  /* Selo "Ult. Atualização": a hora em que a QRY0390 desta data foi processada —
+     é o "quando" da foto que tirarFoto() grava no histórico a cada carga. */
+  function ultimaCarga(){
+    let q = 0;
+    (E.historico || []).forEach(f => { if (f && f.data === E.painel.dataBase && f.quando > q) q = f.quando; });
+    return q || '';
+  }
+
   /* ---------- montagem da tela ---------- */
   const VISTAS = {visao: vistaVisao, fornecedores: vistaFornecedores, gargalos: vistaGargalos, oportunidades: vistaOportunidades, multiplos: vistaMultiplos, evolucao: vistaEvolucao};
   function desenhar(){
     $('importar').hidden = true; $('painel').hidden = false; $('acoes').hidden = false; $('abas').hidden = false;
     $('dataBase').textContent = E.painel.dataBase ? '· estoque de ' + E.painel.dataBase : '';
+    if (window.LDM_ULT_ATUALIZACAO) LDM_ULT_ATUALIZACAO.set($('ultAtualiz'), ultimaCarga());
     if (!VISTAS[E.aba]) E.aba = 'visao';
     document.querySelectorAll('#abas [data-aba]').forEach(b => b.classList.toggle('ativo', b.dataset.aba === E.aba));
     desenharFiltros();

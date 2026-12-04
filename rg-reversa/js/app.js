@@ -801,11 +801,20 @@ function anima(){
   requestAnimationFrame(passo);
 }
 
+/* "Ult. Atualização" do Dashboard: a importação mais recente que chegou à base (carimbo do
+   rg_dados de cada grupo; no arquivo de resultados, a data guardada em cada relatório). */
+function ultAtualiz(){
+  var t=0;
+  GRUPOS.forEach(function(g){ var v=Date.parse(S.stamps[g]||''); if(v>t) t=v; });
+  [S.est,S.mult,S.preco].forEach(function(x){ var v=x&&x.em ? (typeof x.em==='number'?x.em:Date.parse(x.em)) : 0; if(v>t) t=v; });
+  return t||null;
+}
+function seloAtualiz(){ return window.LDM_ULT_ATUALIZACAO ? '<span class="rgx-ult">'+LDM_ULT_ATUALIZACAO.html(ultAtualiz())+'</span>' : ''; }
 function vPainel(){
   var D=S.D, T=D.tot, L=D.loc, tem=!!S.est;
   var hero='<div class="rv-hero rgx-hero"><div class="rv-hero-in">'+
     '<div class="rv-marca"><img src="'+logoSrc()+'" alt=""><div><b>Oficina LDM</b><span>RG Reversa · CD Cajamar</span></div></div>'+
-    '<div class="rv-hero-row"><div><h2>Implantação de RG</h2><span class="rgx-sub">Logística Reversa'+(tem?' · base de '+dataBR(S.est.em):'')+'</span></div>'+
+    '<div class="rv-hero-row"><div><h2>Implantação de RG</h2><span class="rgx-sub">Logística Reversa'+(tem?' · base de '+dataBR(S.est.em):'')+'</span></div>'+seloAtualiz()+
     '</div></div></div>';
   if(!tem && !S.rgs.length && S.nuvem.estado==='sync'){
     return hero+'<div class="rv-body"><div class="panel rgx-vazio"><div class="rgx-vazio-ic">⏳</div><h3>Carregando a última importação…</h3></div></div>';
@@ -1511,7 +1520,7 @@ function embuteImagensCss(css,base){
 function painelHtml(){
   var q='?v='+RG_VERSAO.n, raiz=new URL('./',location.href).href;
   var dados=dadosDoPainel(), json;
-  return urlDataUri(raiz+'brand/Logo_LDM_icon.png').then(function(logo){ dados.logo=logo; json=JSON.stringify(dados); return null; }).then(function(gz){ return Promise.all([ lerUrl(raiz+'index.html'+q), lerUrl(raiz+'css/theme.css'+q), lerUrl(raiz+'css/rg.css'+q), lerUrl(raiz+'js/versao.js'+q), lerUrl(raiz+'js/comum.js'+q), lerUrl(raiz+'js/app.js'+q), Promise.resolve(gz) ]); }).then(function(r){
+  return urlDataUri(raiz+'brand/Logo_LDM_icon.png').then(function(logo){ dados.logo=logo; json=JSON.stringify(dados); return null; }).then(function(gz){ return Promise.all([ lerUrl(raiz+'index.html'+q), lerUrl(raiz+'css/theme.css'+q), lerUrl(raiz+'css/rg.css'+q), lerUrl(raiz+'js/versao.js'+q), lerUrl(raiz+'js/comum.js'+q), lerUrl(raiz+'js/app.js'+q), Promise.resolve(gz), lerUrl(raiz+'../vendor/ult-atualizacao.js'+q).catch(function(){ return ''; }) ]); }).then(function(r){
     var idx=r[0], doc=new DOMParser().parseFromString(idx,'text/html'), body=doc.body;
     Array.prototype.forEach.call(body.querySelectorAll('script,noscript,#telaAcesso'),function(e){ e.remove(); });
     var imgs=Array.prototype.slice.call(body.querySelectorAll('img[src]')), seq=Promise.resolve();
@@ -1521,7 +1530,7 @@ function painelHtml(){
         '.snap-sec{ padding-top:20px; margin-bottom:30px; } .snap-tit{ margin:0 0 14px; } .snap-tit h2{ margin:0; font:800 22px Poppins,Inter,sans-serif; color:var(--ink,#14183A); letter-spacing:-.01em; }';
       var b64=r[6] ? bufB64(r[6]) : null;
       var snap = b64 ? '<script id="snap" type="application/octet-stream" data-gz="1">'+b64+'</script>' : '<script id="snap" type="application/json" data-gz="0">'+json.replace(/</g,'\\u003c')+'</script>';
-      var codigo=(r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
+      var codigo=((r[7]||'')+'\n;\n'+r[3]+'\n;\n'+r[4]+'\n;\n'+r[5]).replace(/<\/script/gi,'<\\/script');
       var loader="(function(){try{var el=document.getElementById('snap');"+
         "if(typeof window.rgIniciar!=='function') throw new Error('o visualizador bloqueou o c\u00f3digo');"+
         "window.RG_SNAPSHOT=JSON.parse(el.textContent);window.rgIniciar();"+

@@ -397,7 +397,16 @@ function renderImportacao(){
 
 /* ---------- renderização ---------- */
 function $(id){ return document.getElementById(id); }
-function render(){ renderMeses(); renderPainel(); renderImportacao(); renderFechamento(); renderLogica('301'); renderLogica('302'); renderLegenda(); if(window.NETREL) window.NETREL.render(); if(window.NETDASH) window.NETDASH.redesenha(); }
+/* Selo "Ult. Atualização" do topo: na aba NET, a data da base do fluxo (arquivo da pasta
+   ou envio da QRY410 pelo Inventário); nas demais, a última importação manual da QRY410. */
+window.netSelo = function(){
+  var el=$('ultAtualiz'); if(!el || !window.LDM_ULT_ATUALIZACAO) return;
+  var v=document.querySelector('.view:not([hidden])'), quando=null;
+  if(v && v.dataset.view==='net'){ quando = window.NETDASH ? (window.NETDASH._estado().dataEm || null) : null; }
+  else Object.keys(S.meses).forEach(function(m){ var a=S.meses[m].atualizadoEm; if(a && (!quando || a>quando)) quando=a; });
+  LDM_ULT_ATUALIZACAO.set(el, quando);
+};
+function render(){ renderMeses(); renderPainel(); renderImportacao(); renderFechamento(); renderLogica('301'); renderLogica('302'); renderLegenda(); if(window.NETREL) window.NETREL.render(); if(window.NETDASH) window.NETDASH.redesenha(); window.netSelo(); }
 
 function renderMeses(){
   var ms=Object.keys(S.meses).sort().reverse();
