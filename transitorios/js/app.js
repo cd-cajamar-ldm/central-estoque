@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v29';
+const IR_APP_VERSION = 'v30';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -310,6 +310,17 @@ const IR_ARTE = {
   nuvem:(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".6"><ellipse cx="0" cy="0" rx="26" ry="9"/><ellipse cx="-14" cy="-6" rx="14" ry="9"/><ellipse cx="10" cy="-9" rx="16" ry="11"/></g>`,
   galpao:(x,cor,tel)=>`<path d="M${x} 122V62l58-34 58 34v60z" fill="${cor}"/><path d="M${x-4} 64l62-37 62 37" stroke="${tel}" stroke-width="7" fill="none" stroke-linejoin="round"/><rect x="${x+34}" y="84" width="48" height="38" fill="#E3E8F3"/><path d="M${x+34} 96H${x+82}M${x+34} 108H${x+82}" stroke="#B9C2D6" stroke-width="2"/><rect x="${x+46}" y="48" width="24" height="12" fill="#fff" opacity=".85"/>`
 };
+// Cores do cabeçalho do setor calculadas aqui (e não com color-mix no CSS): o
+// html2canvas, que gera a imagem do boletim, não entende color-mix e quebrava com
+// "unsupported color function".
+function irCorMistura(hex, pct, alfa){
+  const n = parseInt(String(hex).replace('#',''), 16), f = pct/100;
+  const r = Math.round(((n>>16)&255)*f), g = Math.round(((n>>8)&255)*f), b = Math.round((n&255)*f);
+  return alfa==null ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${alfa})`;
+}
+function irSetorVars(cor){
+  return `--setor-cor:${cor};--setor-c1:${irCorMistura(cor,55)};--setor-c2:${irCorMistura(cor,62)};--setor-c3:${irCorMistura(cor,100,.55)}`;
+}
 function irArteDoca(dir){
   const A = IR_ARTE, entra = dir==='in';
   const truck = A.carretaAberta(292,58,134,64, entra?'in':'out')
@@ -1222,7 +1233,7 @@ function irTransPainelSetorReport(g, classe){
   // Sem a QRY0160 não tem idade de ninguém — a coluna "Fora do prazo" vira "—"
   // em vez de inventar um número, e a grade de D0-D7 dá lugar a uma tabela
   // simples (sem fingir saber a idade do saldo).
-  return `<div class="rp-setor" style="--setor-cor:${corSetor}">
+  return `<div class="rp-setor" style="${irSetorVars(corSetor)}">
     <div class="rp-setor-head">
       <svg class="rp-setor-fundo" viewBox="0 0 520 140" preserveAspectRatio="xMaxYMax meet" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IR_ARTE_DEFS}${IR_TRANS_SETOR_ARTE[g.setor]||''}</svg>
       <div class="rp-setor-tit"><span class="rp-setor-badge">Pendência de movimentação</span>

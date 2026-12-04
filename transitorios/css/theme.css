@@ -1108,7 +1108,7 @@ input, select, textarea{ width:100%; border:1px solid var(--line); border-radius
    tingida na cor do setor + pictograma grande do setor ao fundo. */
 .rp-setor-head{ position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:14px;
   margin:-20px -22px 16px; padding:22px 24px 24px; min-height:160px; border-radius:16px 16px 0 0; color:#fff;
-  background-image:linear-gradient(90deg, color-mix(in srgb, var(--setor-cor,#001A72) 55%, #000) 0%, color-mix(in srgb, var(--setor-cor,#001A72) 62%, #000) 50%, color-mix(in srgb, var(--setor-cor,#001A72) 55%, transparent) 100%), url(../brand/menu-corredor.jpg);
+  background-image:linear-gradient(90deg, var(--setor-c1,#0A1550) 0%, var(--setor-c2,#0C1B66) 50%, var(--setor-c3,rgba(0,26,114,.55)) 100%), url(../brand/menu-corredor.jpg);
   background-size:cover; background-position:center 42%; }
 .rp-setor-head::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:4px; background:linear-gradient(90deg,#FA4616,#FF7A4D,#FA4616); }
 .rp-setor-fundo{ position:absolute; right:10px; top:0; width:56%; height:100%; color:#fff; opacity:1; pointer-events:none; -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12%); mask-image:linear-gradient(90deg,transparent 0,#000 12%); }
