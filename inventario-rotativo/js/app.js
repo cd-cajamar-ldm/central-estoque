@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 34; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v353';
+const IR_APP_VERSION = 'v354';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1410,6 +1410,7 @@ function irRenderDashboard(){
           <div class="dx-hero-tit">
             <h2>Dashboard Inventário</h2>
             <span class="dx-tag">Loja do Mecânico · Lugar de quem faz</span>
+            ${irDashAtualizacaoTxt()}
           </div>
         </div>
       </div>
@@ -3692,6 +3693,21 @@ function irNet410UltimoMovimento(d){
   return dias.length ? dias[dias.length-1].dia : null;
 }
 // Data e hora curtas, pra comparar duas importações seguidas.
+/* Quando os dados do ciclo foram atualizados no app e qual a contagem mais recente
+   que eles trazem (topo do Dashboard). */
+function irDashAtualizacaoTxt(){
+  const m = IR.importMeta || {};
+  let ult = m.ultimaContagemEm || '';
+  if(!ult && IR._cicloPesadoId===(IR.cicloAtivo||{}).id){
+    if(IR._ultCont && IR._ultCont.n===(IR.contagens||[]).length) ult = IR._ultCont.v;
+    else { for(const c of IR.contagens||[]) if(c.dataSituacao && c.dataSituacao>ult) ult = c.dataSituacao; IR._ultCont = {n:(IR.contagens||[]).length, v:ult}; }
+  }
+  if(!m.processedAt && !ult) return '';
+  const p = [];
+  if(m.processedAt) p.push('Atualizado em <b>'+irFmtDataHora(m.processedAt)+'</b>');
+  if(ult) p.push('última contagem <b>'+irFmtDataHora(ult)+'</b>');
+  return `<span class="dx-atualiz">🕒 ${p.join(' · ')}</span>`;
+}
 function irFmtDataHora(s){
   const dt = new Date(s);
   if(isNaN(dt.getTime())) return '—';

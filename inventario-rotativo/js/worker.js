@@ -785,7 +785,7 @@ async function runPipeline({buf390, bufs843, bufsCongelada, bufs278, bufs051, ci
   // linha nao entrou (janela do ciclo? nao-AIR? nao liquidada?), e o numero "congela"
   // sem explicacao quando a janela do ciclo ja passou.
   let linhasForaDaJanela = 0, linhasForaDoNet = 0, linhasNaoLiquidadas = 0;
-  let dataMaisRecenteAceita = '', dataMaisRecenteForaDaJanela = '', dataMaisRecenteNoArquivo = '';
+  let dataMaisRecenteAceita = '', dataMaisRecenteForaDaJanela = '', dataMaisRecenteNoArquivo = '', ultimaContagemEm = '';
   for(const row of rows843){
     idx843++;
     const local = irNormItemKey(getVal(row, r843.local));
@@ -847,6 +847,7 @@ async function runPipeline({buf390, bufs843, bufsCongelada, bufs278, bufs051, ci
       continue;
     }
     if(diaRef>dataMaisRecenteAceita) dataMaisRecenteAceita = diaRef;
+    if(dataSituacao && dataSituacao>ultimaContagemEm) ultimaContagemEm = dataSituacao;
     contagens.push({
       id: cicloId+'|'+local+'|'+item+'|'+idConferencia+'|'+idx843,
       cicloId, inventario: String(getVal(row, r843.inventario) ?? '').trim(), local,
@@ -1167,7 +1168,7 @@ async function runPipeline({buf390, bufs843, bufsCongelada, bufs278, bufs051, ci
     totalDivergencias: divergencias.filter(d=>d.diferenca!==0).length,
     linhasSemDataDescartadas, visitasSemContagemFisica,
     totalLinhas843: rows843.length, linhasForaDaJanela, linhasForaDoNet, linhasNaoLiquidadas,
-    dataMaisRecenteAceita, dataMaisRecenteForaDaJanela, dataMaisRecenteNoArquivo,
+    dataMaisRecenteAceita, dataMaisRecenteForaDaJanela, dataMaisRecenteNoArquivo, ultimaContagemEm,
     janelaAbertura: dataAbertura || '', janelaTermino: dataPrevistaTermino || '',
     itensComEstoque390: estoqueRows.length, temQry390: !!r390,
     // Versão do motor que gerou estes números. Sem isso, um worker servido do cache

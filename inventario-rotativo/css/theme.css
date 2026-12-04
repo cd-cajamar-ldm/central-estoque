@@ -2436,3 +2436,6 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 .ca-drw .dd-clic:hover{ outline-color:#FE5000; }
 .ca-drw td.dd-link{ cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
 .ca-drw td.dd-nome{ max-width:240px; overflow:hidden; text-overflow:ellipsis; }
+/* Topo do Dashboard: data/hora da última atualização */
+.dx-atualiz{ display:inline-flex; align-items:center; gap:4px; margin-top:6px; padding:4px 10px; border-radius:999px; background:rgba(255,255,255,.14); color:#E8ECFA; font-size:12px; width:fit-content; }
+.dx-atualiz b{ color:#fff; font-weight:700; }
