@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 34; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v351';
+const IR_APP_VERSION = 'v352';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -2500,7 +2500,7 @@ function irBuildContadosBarrasSvg(itens, opts){
   itens.forEach((it,i)=>{
     const bw = Math.min(70, w*.6), x = pL+i*w+(w-bw)/2, ok = it.v>=it.meta, cx = x+bw/2;
     const alt = Math.max(2, H-pB-y(it.v));
-    g += `<g ${it.tip?`onmouseenter="${it.tip}" onmousemove="irMoveDiaTooltip(event)" onmouseleave="irHideDiaTooltip()"`:''}>
+    g += `<g ${it.clique?`onclick="${it.clique}" style="cursor:pointer"`:''} ${it.tip?`onmouseenter="${it.tip}" onmousemove="irMoveDiaTooltip(event)" onmouseleave="irHideDiaTooltip()"`:''}>
       <rect x="${x.toFixed(1)}" y="${y(it.v).toFixed(1)}" width="${bw.toFixed(1)}" height="${alt.toFixed(1)}" rx="5" style="fill:${ok?'var(--orange)':'#C9CEDC'}"/>
       <rect x="${(pL+i*w).toFixed(1)}" y="${pT-30}" width="${w.toFixed(1)}" height="${H-pB-pT+30}" fill="transparent"/>
     </g>`;
@@ -2538,7 +2538,7 @@ function irRenderContadosPorDiaPanel(ind){
       rot: new Date(r.dia+'T00:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}),
       sem: ['dom','seg','ter','qua','qui','sex','sáb'][new Date(r.dia+'T00:00:00').getDay()],
       fds: [0,6].includes(new Date(r.dia+'T00:00:00').getDay()),
-      v: r.total, meta: IR_META_DIARIA, tip: `irShowDiaTooltip(event,'${r.dia}')`}));
+      v: r.total, meta: IR_META_DIARIA, clique: `irAbrirDiaDrawer('${r.dia}')`}));
   const dia = rows.length ? irFluid('contDia', w=>irBuildContadosBarrasSvg(itensDia, {W:w}), 256)
     : '<p class="field-hint">Nenhuma contagem registrada ainda.</p>';
   const {ano, rows: meses} = irContadosMensalDoAno();
@@ -2720,6 +2720,71 @@ function irRenderItensDivPorDia(rows, chart){
   const comItens = rows.map(r=>({...r, itens:(mapa.get(r.dia)||{}).itens||0, itensTotal:(mapa.get(r.dia)||{}).itensTotal||0}));
   return chart.call(null, 'itens', 'itensTotal', irFmtInt, 'Itens Divergentes', 66, null, comItens).replace('<div class="panel">', '<div class="panel" id="dxItensDiv">');
 }
+/* ---------- Painel lateral do dia (clique na barra de Contados por Dia) ----------
+   Ruas do dia (vêm prontas do cálculo) e, quando as contagens do ciclo estão
+   carregadas, os locais um a um. Tabelas ordenáveis; clicar numa rua filtra os locais. */
+function irDiaLocais(dia){
+  const cid = (IR.cicloAtivo||{}).id;
+  if(!cid || IR._cicloPesadoId !== cid) return null;
+  const ca = IR.cicloAtivo, legado = !!(ca && irEhCicloLegadoAIR(ca.numero, ca.dataAbertura));
+  const contados = irLocaisContadosSet();
+  const fim = new Map();
+  for(const c of IR.contagens||[]){
+    if(!(c.idConferencia>=2) || !c.dataSituacao || c.liquidada===false) continue;
+    if(!legado && !irEhMotivoInv(c.motivo)) continue;
+    const at = fim.get(c.local);
+    if(!at || c.idConferencia>at.rodada) fim.set(c.local, {dia:String(c.dataSituacao).slice(0,10), rodada:c.idConferencia, inv:c.inventario, usr:c.usuario});
+  }
+  const doDia = new Map();
+  for(const [local, f] of fim) if(f.dia===dia && contados.has(local)) doDia.set(local, {local, usr:f.usr||'', rodada:f.rodada, pecas:0, pdiv:0, itens:0, vdiv:0, inv:f.inv});
+  for(const c of IR.contagens||[]){ const o = doDia.get(c.local); if(o && c.idConferencia===o.rodada && c.inventario===o.inv) o.pecas += c.qtFis||0; }
+  for(const d of IR.divergencias||[]){ const o = doDia.get(d.local); if(!o || !d.diferenca) continue; o.pdiv += Math.abs(d.diferenca); o.itens++; o.vdiv += Math.abs(d.vlDivergencia||0); }
+  const loc = new Map((IR.locais||[]).map(l=>[l.idLocal, l]));
+  return Array.from(doDia.values()).map(o=>{ const l = loc.get(o.local)||{}; return {...o, end:l.descricao||irDescLocal(o.local)||'', rua:irRuaDoLocal(l)||'(sem rua)'}; });
+}
+function irAbrirDiaDrawer(dia){
+  IR._dd = {dia, rua:'', oR:{c:'locais', d:-1}, oL:{c:'pdiv', d:-1}};
+  irDesenharDiaDrawer();
+}
+function irDdOrd(qual, c){ const o = IR._dd[qual]; if(o.c===c) o.d = -o.d; else { o.c = c; o.d = -1; } irDesenharDiaDrawer(); }
+function irDdRua(r){ IR._dd.rua = IR._dd.rua===r ? '' : r; irDesenharDiaDrawer(); }
+function irDdFechar(){ const el = document.getElementById('irDiaDrawer'); if(el){ el.classList.remove('on'); el.innerHTML = ''; } IR._dd = null; }
+function irDesenharDiaDrawer(){
+  const st = IR._dd; if(!st) return;
+  let el = document.getElementById('irDiaDrawer');
+  if(!el){ el = document.createElement('div'); el.id = 'irDiaDrawer'; el.className = 'ca-drw'; document.body.appendChild(el); }
+  const dia = st.dia, dt = new Date(dia+'T00:00:00');
+  const ruas = ((IR._porDiaRua||{})[dia]||[]).slice();
+  const locais = irDiaLocais(dia);
+  const tot = ruas.reduce((a,r)=>({l:a.l+r.locais, p:a.p+r.pecasContadas, d:a.d+r.pecasDivergentes}), {l:0,p:0,d:0});
+  const ord = (lst, o, txt)=> lst.sort((a,b)=>{ const x = a[o.c], y = b[o.c]; return (typeof x==='string' ? String(x).localeCompare(String(y),'pt-BR',{numeric:true}) : (x||0)-(y||0)) * o.d * (txt && txt.includes(o.c) ? -1 : 1); });
+  ord(ruas, st.oR, ['rua']);
+  const th = (qual, c, rot, num)=>{ const o = st[qual], on = o.c===c; return `<th class="th-ord${on?' on':''}${num?' num':''}" onclick="irDdOrd('${qual}','${c}')">${rot}<i>${on?(o.d>0?'▲':'▼'):'↕'}</i></th>`; };
+  const fi = irFmtInt;
+  const tabRuas = `<div class="ca-tab"><table><thead><tr>${th('oR','rua','Rua')}${th('oR','locais','Locais',1)}${th('oR','pecasContadas','Peças',1)}${th('oR','pecasDivergentes','Peças div.',1)}</tr></thead><tbody>
+    ${ruas.length ? ruas.map(r=>`<tr class="clic${st.rua===r.rua?' on':''}" onclick='irDdRua(${JSON.stringify(r.rua).replace(/'/g,"&#39;")})'><td class="mono">${irEsc(r.rua)}</td><td class="num">${fi(r.locais)}</td><td class="num">${fi(r.pecasContadas)}</td><td class="num" style="${r.pecasDivergentes?'color:#FE5000;font-weight:700':''}">${fi(r.pecasDivergentes)}</td></tr>`).join('') : '<tr><td colspan="4">Sem detalhe</td></tr>'}
+    </tbody><tfoot><tr><td>Total</td><td class="num">${fi(tot.l)}</td><td class="num">${fi(tot.p)}</td><td class="num">${fi(tot.d)}</td></tr></tfoot></table></div>`;
+  let tabLoc = '';
+  if(locais){
+    const lst = ord(locais.filter(l=>!st.rua || l.rua===st.rua), st.oL, ['end','rua','usr']);
+    const mostra = lst.slice(0, 600);
+    tabLoc = `<div class="dd-sub"><b>Locais${st.rua?' · '+irEsc(st.rua):''}</b><span>${fi(lst.length)} locais${st.rua?` · <button type="button" class="btn-link" onclick="irDdRua('${irEsc(st.rua)}')">ver todas as ruas</button>`:''}</span></div>
+    <div class="ca-tab"><table><thead><tr>${th('oL','end','Endereço')}${th('oL','rua','Rua')}${th('oL','usr','Usuário')}${th('oL','pecas','Peças',1)}${th('oL','itens','Itens div.',1)}${th('oL','pdiv','Peças div.',1)}${th('oL','vdiv','Valor div.',1)}</tr></thead><tbody>
+    ${mostra.length ? mostra.map(l=>`<tr><td class="mono">${irEsc(l.end||l.local)}</td><td class="mono">${irEsc(l.rua)}</td><td>${irEsc(irProdNome(l.usr))}</td><td class="num">${fi(l.pecas)}</td><td class="num">${fi(l.itens)}</td><td class="num" style="${l.pdiv?'color:#FE5000;font-weight:700':''}">${fi(l.pdiv)}</td><td class="num">${l.vdiv?'R$ '+fi(Math.round(l.vdiv)):'—'}</td></tr>`).join('') : '<tr><td colspan="7">Nenhum local.</td></tr>'}
+    </tbody></table></div>${lst.length>mostra.length?`<p class="field-hint">Mostrando ${fi(mostra.length)} de ${fi(lst.length)}.</p>`:''}`;
+  } else tabLoc = '<p class="field-hint">A lista local a local aparece quando as contagens do ciclo terminam de carregar.</p>';
+  const pct = Math.round(tot.l/IR_META_DIARIA*100);
+  el.innerHTML = `<div class="ca-dr-ov" onclick="irDdFechar()"></div><div class="ca-dr">
+    <div class="ca-dr-h"><button type="button" onclick="irDdFechar()">✕</button><span class="mono">Contados por dia</span><b>${dt.toLocaleDateString('pt-BR')} · ${['domingo','segunda','terça','quarta','quinta','sexta','sábado'][dt.getDay()]}</b><small>${fi(tot.l)} locais · ${pct}% da meta de ${fi(IR_META_DIARIA)}</small></div>
+    <div class="ca-dr-b">
+      <div class="ca-dr-k"><div><span>Locais contados</span><b>${fi(tot.l)}</b></div><div><span>Peças contadas</span><b>${fi(tot.p)}</b></div><div><span>Peças divergentes</span><b style="color:#FE5000">${fi(tot.d)}</b></div></div>
+      <div class="dd-sub"><b>Ruas</b><span>clique numa rua para ver os locais dela</span></div>
+      ${tabRuas}
+      ${tabLoc}
+    </div></div>`;
+  el.classList.add('on');
+}
+document.addEventListener('keydown', ev=>{ if(ev.key==='Escape' && IR._dd) irDdFechar(); });
 function irShowDiaTooltip(ev, dia){
   const rows = (IR._porDiaRua||{})[dia]||[];
   const tt = document.getElementById('irChartTooltip');
