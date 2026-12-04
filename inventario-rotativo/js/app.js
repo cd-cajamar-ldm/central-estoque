@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 34; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v354';
+const IR_APP_VERSION = 'v355';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -3702,11 +3702,9 @@ function irDashAtualizacaoTxt(){
     if(IR._ultCont && IR._ultCont.n===(IR.contagens||[]).length) ult = IR._ultCont.v;
     else { for(const c of IR.contagens||[]) if(c.dataSituacao && c.dataSituacao>ult) ult = c.dataSituacao; IR._ultCont = {n:(IR.contagens||[]).length, v:ult}; }
   }
-  if(!m.processedAt && !ult) return '';
-  const p = [];
-  if(m.processedAt) p.push('Atualizado em <b>'+irFmtDataHora(m.processedAt)+'</b>');
-  if(ult) p.push('última contagem <b>'+irFmtDataHora(ult)+'</b>');
-  return `<span class="dx-atualiz">🕒 ${p.join(' · ')}</span>`;
+  const quando = m.processedAt || ult;
+  if(!quando) return '';
+  return `<span class="dx-atualiz">Ult. Atualização <b>${irFmtDataHora(quando)}</b></span>`;
 }
 function irFmtDataHora(s){
   const dt = new Date(s);
