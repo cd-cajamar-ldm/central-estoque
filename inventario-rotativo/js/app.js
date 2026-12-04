@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 34; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v349';
+const IR_APP_VERSION = 'v350';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1945,7 +1945,6 @@ function irRenderPorRuaPanel(ind){
   const comPendente = rowsComPendentes.filter(r=>r.locaisPendentes>0);
   return `<div class="panel">
     <div class="dx-panel-h"><h3>Resumo por Rua</h3><label class="ca-md-met">Agrupar <select onchange="irSetRuaNivel(this.value)">${[[1,'X1'],[2,'X1 · X2'],[3,'X1 · X2 · X3']].map(([v,t])=>`<option value="${v}" ${nivel===v?'selected':''} ${v!==2 && !(v===1?ind.porRuaTipoX1:ind.porRuaTipoX3)?'disabled':''}>${t}</option>`).join('')}</select></label></div>
-    <p class="panel-sub">Locais orçados x contados (coluna X1 da base congelada), peças e acurácias por rua.</p>
     ${totalPendentes>0 ? `<div class="form-actions pend-acoes" style="margin:0 0 12px;">
         <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">${(()=>{ const m = comPendente.filter(r=>!IR.pendDesmarcadas.has(r.chave)); const n = m.reduce((t,r)=>t+r.locaisPendentes,0); return '📤 Baixar locais pendentes ('+irFmtInt(n)+')'+(m.length && m.length<comPendente.length ? ' · '+m.length+' de '+comPendente.length+' ruas' : ''); })()}</button>
         ${comPendente.length>1?`<button class="btn-link" onclick="irPendMarcarTodas(false)">Limpar seleção</button>`:''}
