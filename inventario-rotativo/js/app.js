@@ -1248,13 +1248,13 @@ function irKpiBlock(theme, icon, title, tilesHtml){
     <span class="rivet tl"></span><span class="rivet tr"></span><span class="rivet bl"></span><span class="rivet br"></span>
   </div>`;
 }
-const IR_INDICADORES_VERSION = 33; // mantido em sincronia com worker.js
+const IR_INDICADORES_VERSION = 34; // mantido em sincronia com worker.js
 /* Versão do app, em sincronia com o CACHE_VERSION do sw.js. Ela vai na URL do
    Worker porque o navegador guarda js/worker.js no cache HTTP por conta própria:
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v348';
+const IR_APP_VERSION = 'v350';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -1918,7 +1918,9 @@ function irRenderSetores(){
 function irRenderPorRuaPanel(ind){
   // Cada rua em duas linhas, uma embaixo da outra: Picking e Não picking (classe do
   // local na Base Congelada). Ciclo calculado antes disso cai no resumo antigo.
-  const fonte = ind.porRuaTipo || ind.porRua || [];
+  // Nível escolhido no filtro "Agrupar": 1 = X1, 2 = X1 X2 (rua), 3 = X1 X2 X3.
+  const nivel = irRuaNivel();
+  const fonte = (nivel===1 && ind.porRuaTipoX1) || (nivel===3 && ind.porRuaTipoX3) || ind.porRuaTipo || ind.porRua || [];
   const ordTipo = {picking:0, nao:1, sem:2};
   const rows = fonte.filter(r=>r.chave!=='(sem rua)').map(r=>{ const [rua, tipo] = String(r.chave).split('|'); return {...r, rua, tipo:tipo||''}; })
     .map(r=>({...r, locaisPendentes: irPendentesDaLinha(r)}));
@@ -1942,8 +1944,7 @@ function irRenderPorRuaPanel(ind){
   const podeExportar = irLocaisPendentesContagem().length > 0;
   const comPendente = rowsComPendentes.filter(r=>r.locaisPendentes>0);
   return `<div class="panel">
-    <h3>Resumo por Rua</h3>
-    <p class="panel-sub">Locais orçados x contados (coluna X1 da base congelada), peças e acurácias por rua.</p>
+    <div class="dx-panel-h"><h3>Resumo por Rua</h3><label class="ca-md-met">Agrupar <select onchange="irSetRuaNivel(this.value)">${[[1,'X1'],[2,'X1 · X2'],[3,'X1 · X2 · X3']].map(([v,t])=>`<option value="${v}" ${nivel===v?'selected':''} ${v!==2 && !(v===1?ind.porRuaTipoX1:ind.porRuaTipoX3)?'disabled':''}>${t}</option>`).join('')}</select></label></div>
     ${totalPendentes>0 ? `<div class="form-actions pend-acoes" style="margin:0 0 12px;">
         <button class="btn-link" id="irPendBtn" onclick="irExportarLocaisPendentesCsv()">${(()=>{ const m = comPendente.filter(r=>!IR.pendDesmarcadas.has(r.chave)); const n = m.reduce((t,r)=>t+r.locaisPendentes,0); return '📤 Baixar locais pendentes ('+irFmtInt(n)+')'+(m.length && m.length<comPendente.length ? ' · '+m.length+' de '+comPendente.length+' ruas' : ''); })()}</button>
         ${comPendente.length>1?`<button class="btn-link" onclick="irPendMarcarTodas(false)">Limpar seleção</button>`:''}
@@ -7756,6 +7757,12 @@ function irRenderDivergenciasAuditoria(){
    Pela subtração o número nasce das duas colunas ao lado, não pode contradizê-las
    e não depende de nada estar carregado. A varredura continua viva só onde ela é
    de fato necessária: a exportação, que lista endereço por endereço. */
+function irRuaNivel(){
+  if(IR.ruaNivel) return IR.ruaNivel;
+  let n = 2; try{ n = parseInt(localStorage.getItem('ir-rua-nivel'), 10) || 2; }catch(e){}
+  return IR.ruaNivel = [1,2,3].includes(n) ? n : 2;
+}
+function irSetRuaNivel(v){ IR.ruaNivel = parseInt(v, 10) || 2; try{ localStorage.setItem('ir-rua-nivel', String(IR.ruaNivel)); }catch(e){} irRenderView(); }
 function irPendentesDaLinha(r){
   return Math.max(0, (r.locaisOrcados||0) - (r.locaisContados||0));
 }
@@ -8303,7 +8310,7 @@ function irExportarLocaisPendentesCsv(rua){
   const ruas = rua ? [rua] : irPendRuasMarcadas();
   const filtro = ruas.length ? new Set(ruas) : null;
   const pendentes = irLocaisPendentesContagem()
-    .filter(l => !filtro || filtro.has(irRuaDoLocal(l)) || filtro.has(irRuaTipoDoLocal(l)));
+    .filter(l => !filtro || filtro.has(irRuaDoLocal(l)) || filtro.has(irRuaTipoDoLocal(l)) || filtro.has(irChaveNivelLocal(l, irRuaNivel())));
   if(!pendentes.length){
     // Distingue "não há pendente" de "não dá pra listar": o segundo caso tem
     // pendente na tela e some sem explicação se o aviso for o mesmo.

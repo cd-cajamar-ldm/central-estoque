@@ -291,6 +291,17 @@ function irClasseEhPicking(classe){
   return null;
 }
 /* "rua|picking", "rua|nao" ou "rua|sem" (classe não reconhecida); '' sem rua. */
+/* Chave do Resumo por Rua no nível escolhido: 1 = X1, 2 = X1 X2 (rua), 3 = X1 X2 X3.
+   Sempre com o tipo (picking / não picking) junto, igual à rua. */
+function irChaveNivelLocal(l, nivel){
+  const n = nivel===1 ? 1 : (nivel===3 ? 3 : 2);
+  // A Base Congelada não traz X3: ele sai do 3º pedaço da descrição ("PP 001 012 00" → 012).
+  const x3 = (l && l.x3) || String((l && l.descricao) || '').trim().split(/\s+/)[2] || '';
+  const partes = [l && l.x1, l && l.x2, x3].slice(0, n).map(v=>String(v||'').trim());
+  if(!partes[0]) return '';
+  const t = irClasseEhPicking(l.classeLocal);
+  return partes.filter(Boolean).join(' ') + '|' + (t===true ? 'picking' : (t===false ? 'nao' : 'sem'));
+}
 function irRuaTipoDoLocal(l){
   const rua = [String((l && l.x1) || '').trim(), String((l && l.x2) || '').trim()].filter(Boolean).join(' ');
   if(!rua) return '';
