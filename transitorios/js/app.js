@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v27';
+const IR_APP_VERSION = 'v28';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -573,6 +573,9 @@ function irTransLogsPresentes(){
 const IR_TRANS_FAIXAS = ['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7','D+M'];
 const IR_TRANS_FAIXA_MAX = 7;
 const IR_TRANS_FAIXA_M = 30;
+// Nome mostrado na tela: D+7 vira "Semana" (7 a 29 dias) e D+M vira "Mês" (30 dias ou mais).
+function irTransFaixaRot(f){ return f==='D+7' ? 'Semana' : (f==='D+M' ? 'Mês' : f); }
+function irTransFaixaDica(f){ return f==='D+7' ? 'De 7 a 29 dias' : (f==='D+M' ? '30 dias ou mais' : ''); }
 function irTransFaixa(dia, hoje){
   if(!dia) return 'D+M';
   const d = Math.round((hoje - Date.parse(dia+'T00:00:00')) / 86400000);
@@ -748,18 +751,18 @@ function irTransCelExportar(){
   const L = irTransCelLinhas(d), cor = IR_TRANS_SETOR_COR[d.setor] || '#001A72';
   const foto = i=>{ const u = irTransFotoGet(i); return u ? `<img class="f" src="${irEsc(IR_TRANS_FOTO_SITE+u)}" width="28" height="28" title="Clique para ampliar">` : ''; };
   const tot = L.reduce((t,x)=>({q:t.q+x.qtd, v:t.v+x.valor, d:t.d+x.dup}),{q:0,v:0,d:0});
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${irEsc(d.local)} ${irEsc(d.faixa)}</title>
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${irEsc(d.local)} ${irEsc(irTransFaixaRot(d.faixa))}</title>
 <style>body{font:12px Arial,sans-serif;color:#1D1F2A;margin:20px}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
 table{border-collapse:collapse;width:100%}th{background:${cor};color:#fff;text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase}
 td{padding:3px 8px;border-bottom:1px solid #E4E7EE}.n{text-align:right;white-space:nowrap}.dup{color:#C83812;font-weight:700}tfoot td{font-weight:700;border-top:2px solid ${cor}}img.f{object-fit:contain;cursor:zoom-in}#z{display:none;position:fixed;inset:0;background:rgba(15,21,48,.75);z-index:9;align-items:center;justify-content:center;cursor:zoom-out}#z.on{display:flex}#z div{background:#fff;border-radius:12px;padding:14px;max-width:min(560px,92vw);text-align:center}#z img{max-width:100%;max-height:70vh;object-fit:contain}#z span{display:block;margin-top:8px;font-size:12px}</style></head><body>
 <h1>${irEsc(d.local)} — ${irEsc(irTransNome(d.local))} · ${irEsc(IR_TRANS_SETOR_NOME[d.setor]||'')}</h1>
-<p>Parado há ${irEsc(d.faixa)} · ${L.length} itens · gerado em ${new Date().toLocaleString('pt-BR')}</p>
+<p>Parado há ${irEsc(irTransFaixaRot(d.faixa))}${irTransFaixaDica(d.faixa)?' ('+irTransFaixaDica(d.faixa)+')':''} · ${L.length} itens · gerado em ${new Date().toLocaleString('pt-BR')}</p>
 <table><thead><tr><th></th><th>Item</th><th>EAN</th><th>Descrição</th><th class="n">Peças</th><th class="n">Valor</th><th class="n">Prov. dupl.</th><th class="n">Parado</th></tr></thead><tbody>
 ${L.map(x=>`<tr><td>${foto(x.item)}</td><td>${irEsc(x.item)}</td><td>${irEsc(x.ean)}</td><td>${irEsc(x.nome)}</td><td class="n">${irFmtInt(x.qtd)}</td><td class="n">${irFmtMoney(x.valor)}</td><td class="n ${x.dup>0?'dup':''}">${x.dup>0?irFmtMoney(x.dup):'—'}</td><td class="n">${irFmtInt(x.dias)} d</td></tr>`).join('')}
 </tbody><tfoot><tr><td colspan="4">Total</td><td class="n">${irFmtInt(tot.q)}</td><td class="n">${irFmtMoney(tot.v)}</td><td class="n dup">${tot.d>0?irFmtMoney(tot.d):'—'}</td><td></td></tr></tfoot></table><div id="z"></div><script>var z=document.getElementById('z');document.addEventListener('click',function(e){var t=e.target;if(t.className==='f'){var tr=t.closest('tr'),n=tr&&tr.cells[3]?tr.cells[3].textContent:'';z.innerHTML='<div><img src="'+t.src+'"><span></span></div>';z.querySelector('span').textContent=n;z.className='on'}else z.className=''});document.addEventListener('keydown',function(e){if(e.key==='Escape')z.className=''});<\/script></body></html>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
-  a.download = ('transitorio-'+d.local+'-'+d.faixa).replace(/[^\w.-]+/g,'_')+'.html';
+  a.download = ('transitorio-'+d.local+'-'+irTransFaixaRot(d.faixa)).replace(/[^\w.-]+/g,'_')+'.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
@@ -1239,7 +1242,7 @@ function irTransPainelSetorReport(g, classe){
             <th colspan="${cols.length}">Peças paradas há — prazo de ${IR_TRANS_PRAZO_H}h</th>
             <th rowspan="2" class="num">Valor</th>
             <th rowspan="2" class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>
-        <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}"${l==='D+M'?' title="Um mês ou mais (30 dias ou mais)"':l==='D+7'?' title="De 7 a 29 dias"':''}>${irEsc(l)}</th>`).join('')}</tr>`
+        <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}"${irTransFaixaDica(l)?` title="${irTransFaixaDica(l)}"`:''}>${irEsc(irTransFaixaRot(l))}</th>`).join('')}</tr>`
           : `<tr><th>Local</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th>
             <th class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>`}
       </thead>
@@ -1553,7 +1556,7 @@ function irTransBoletimHtml(classe){
             transitório e afogariam o relatório. Ele continua visível na tela,
             que é onde se resolve o cadastro. */''}
       ${setores.map(g=>irTransPainelSetorReport(g, classe)).join('')}
-      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é de 7 a 29 dias e D+M é um mês ou mais (30 dias ou mais).<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
+      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. Semana é de 7 a 29 dias e Mês é 30 dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
     </div>
   </div>`
 }
