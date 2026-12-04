@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v28';
+const IR_APP_VERSION = 'v29';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -573,8 +573,8 @@ function irTransLogsPresentes(){
 const IR_TRANS_FAIXAS = ['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7','D+M'];
 const IR_TRANS_FAIXA_MAX = 7;
 const IR_TRANS_FAIXA_M = 30;
-// Nome mostrado na tela: D+7 vira "Semana" (7 a 29 dias) e D+M vira "Mês" (30 dias ou mais).
-function irTransFaixaRot(f){ return f==='D+7' ? 'Semana' : (f==='D+M' ? 'Mês' : f); }
+// Nome mostrado na tela: D+7 vira "D+Semana" (7 a 29 dias) e D+M vira "D+Mês" (30 dias ou mais).
+function irTransFaixaRot(f){ return f==='D+7' ? 'D+Semana' : (f==='D+M' ? 'D+Mês' : f); }
 function irTransFaixaDica(f){ return f==='D+7' ? 'De 7 a 29 dias' : (f==='D+M' ? '30 dias ou mais' : ''); }
 function irTransFaixa(dia, hoje){
   if(!dia) return 'D+M';
@@ -1556,7 +1556,7 @@ function irTransBoletimHtml(classe){
             transitório e afogariam o relatório. Ele continua visível na tela,
             que é onde se resolve o cadastro. */''}
       ${setores.map(g=>irTransPainelSetorReport(g, classe)).join('')}
-      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. Semana é de 7 a 29 dias e Mês é 30 dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
+      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+Semana é de 7 a 29 dias e D+Mês é 30 dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
     </div>
   </div>`
 }
