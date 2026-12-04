@@ -330,6 +330,10 @@ export default function App() {
                 : `${dados.arquivo}${dados.semPersistencia ? ' · só nesta sessão' : ''}`}
             </div>
           )}
+          {dados && !dados.demonstracao && (dados as any).importadoEm && (window as any).LDM_ULT_ATUALIZACAO && (
+            <div className="ult-atualiz-topo" style={{ color: 'var(--ink-soft)' }}
+              dangerouslySetInnerHTML={{ __html: (window as any).LDM_ULT_ATUALIZACAO.html((dados as any).importadoEm) }} />
+          )}
 
           <button
             className={`theme-switch ${tema === 'escuro' ? 'on' : ''}`}
