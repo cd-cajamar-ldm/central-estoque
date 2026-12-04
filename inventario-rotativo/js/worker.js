@@ -10,7 +10,7 @@ importScripts('./db.js');
 
 // Incrementar sempre que um campo novo for adicionado aos indicadores — a UI usa isso
 // pra avisar quando os dados salvos são de antes do ciclo ser reprocessado.
-const IR_INDICADORES_VERSION = 33;
+const IR_INDICADORES_VERSION = 34;
 
 /* A RUA de um endereço é X1 + X2, não X1 sozinho.
 
@@ -1513,6 +1513,24 @@ function calcularIndicadores({congelados: congeladosTodos, contagens, divergenci
   const porRua = agruparPor(irRuaDoLocal, '(sem rua)');
   // Mesma rua separada em Picking / Não picking pela classe do local (Resumo por Rua).
   const porRuaTipo = agruparPor(irRuaTipoDoLocal, '(sem rua)');
+  // Mesmo resumo no nível X1 e no nível X3 (filtro "Agrupar" da tabela). Versão
+  // indexada: no X3 são milhares de grupos e o agruparPor varre a base inteira por grupo.
+  function agruparRapido(chaveDe, rotuloVazio){
+    const locPorChave = new Map(), chaveDoLocal = new Map();
+    for(const l of congelados){ const k = chaveDe(l) || rotuloVazio; chaveDoLocal.set(l.idLocal, k); if(!locPorChave.has(k)) locPorChave.set(k, []); locPorChave.get(k).push(l); }
+    const dTodos = new Map(), dConc = new Map();
+    const pos = (m, d)=>{ const k = chaveDoLocal.get(d.local); if(k===undefined) return; if(!m.has(k)) m.set(k, []); m.get(k).push(d); };
+    divergencias.forEach(d=>pos(dTodos, d)); divergenciasConcluidas.forEach(d=>pos(dConc, d));
+    return Array.from(locPorChave.entries()).map(([chave, ls])=>{
+      const locaisOrcados = ls.length;
+      const locaisContados = ls.filter(l=>locaisContadosSet.has(l.idLocal)).length;
+      const descons = ls.filter(l=>locaisDesconsiderados.has(l.idLocal) && locaisContadosSet.has(l.idLocal)).length;
+      return { chave, locaisOrcados, locaisContados, pctContado: locaisOrcados>0 ? locaisContados/locaisOrcados : 0,
+        ...calcAcuraciasSubset(dTodos.get(chave)||[], dConc.get(chave)||[], locaisContados - descons) };
+    });
+  }
+  const porRuaTipoX1 = agruparRapido(l=>irChaveNivelLocal(l, 1), '(sem rua)');
+  const porRuaTipoX3 = agruparRapido(l=>irChaveNivelLocal(l, 3), '(sem rua)');
   // Setor é só o X1, sem o X2 — uma rua inteira (X1+X2) é fina demais pra "qual
   // setor tá pior": o X1 agrupa várias ruas, e é nele que dá pra comparar rápido
   // antes de abrir a tabela por rua pra achar a rua específica dentro do setor.
@@ -1734,7 +1752,7 @@ function calcularIndicadores({congelados: congeladosTodos, contagens, divergenci
     // aparecer igual a "Contadas", que é duas métricas diferentes viradas uma.
     pecasSaldoLogico: totalSaldoLogico,
     qtdRecontagens, tempoMedioContagemMin, diasRestantes, eficiencia,
-    rankingProdutividade, porRua, porRuaTipo, porSetor, porLog, contadosPorDia, porDiaRua, divergentesPorDia, porMes,
+    rankingProdutividade, porRua, porRuaTipo, porRuaTipoX1, porRuaTipoX3, porSetor, porLog, contadosPorDia, porDiaRua, divergentesPorDia, porMes,
     topItensPositivos, topItensNegativos, topItensPositivosValor, topItensNegativosValor
   };
   // Ciclo 1 e 2 de 2026: número literal de quando o ciclo fechou, por cima do
