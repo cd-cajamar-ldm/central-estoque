@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { percentualEfetivo } from '@/dominio/arvore';
 import { comprimirImagem } from '@/lib/imagem';
+import { maisRecente } from '@/lib/datas';
 import type { Anexo, Atualizacao, Marco, Momento, Pessoa, Projeto, Tarefa } from '@/dominio/tipos';
 
 const BALDE = 'anexos-projetos';
@@ -201,7 +202,20 @@ interface Carteira {
   pessoas: Pessoa[];
   carregando: boolean;
   erro: string | null;
+  /* Ultima mudanca gravada nos dados do modulo (selo do cabecalho). */
+  ultimaAtualizacao: string | null;
   recarregar: () => Promise<void>;
+}
+
+/* Lancamento de acompanhamento mais recente: o historico nunca e
+   sobrescrito, entao o criado_em do ultimo e quando ele mudou. Uma
+   linha so; se falhar, o selo fica so com a carteira em vez de
+   derrubar a tela. */
+async function ultimoLancamento(): Promise<string | null> {
+  const { data, error } = await supabase.from('atualizacoes')
+    .select('criado_em').order('criado_em', { ascending: false }).limit(1);
+  if (error) return null;
+  return (data?.[0] as { criado_em?: string } | undefined)?.criado_em ?? null;
 }
 
 /* Carteira inteira em memoria: sao dezenas de projetos, nao milhares.
@@ -218,6 +232,7 @@ export function useCarteira(pronto = true): Carteira {
   const [pessoas, setPessoas] = useState<Pessoa[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [ultimaAtualizacao, setUltimaAtualizacao] = useState<string | null>(null);
   /* So a primeira carga troca a tela inteira por "Carregando…" — uma
      edicao qualquer (status, responsavel, arrastar no quadro) tambem
      recarrega a carteira, e sem esta guarda a pagina piscava e voltava
@@ -229,9 +244,12 @@ export function useCarteira(pronto = true): Carteira {
     if (!pronto) return;
     if (!jaCarregouUmaVez.current) setCarregando(true);
     try {
-      const [p, q] = await Promise.all([listarProjetos(), listarPessoas()]);
+      const [p, q, l] = await Promise.all([listarProjetos(), listarPessoas(), ultimoLancamento()]);
       setProjetos(p);
       setPessoas(q);
+      /* projetos.atualizado_em sobe por gatilho a cada alteracao;
+         criado_em cobre o cadastro novo. */
+      setUltimaAtualizacao(maisRecente(l, ...p.flatMap((x) => [x.atualizado_em, x.criado_em])));
       setErro(null);
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -243,7 +261,7 @@ export function useCarteira(pronto = true): Carteira {
 
   useEffect(() => { void recarregar(); }, [recarregar]);
 
-  return { projetos, pessoas, carregando, erro, recarregar };
+  return { projetos, pessoas, carregando, erro, ultimaAtualizacao, recarregar };
 }
 
 interface Detalhe {
