@@ -2427,8 +2427,12 @@ table.table-grouped thead tr.grupo th.grupo-cor:first-child{ background:var(--or
 .ca-drw .dd-sub{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-top:4px; }
 .ca-drw .dd-sub b{ font:800 12px Poppins,Inter,sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); }
 .ca-drw .dd-sub span{ font-size:12px; color:var(--ink-soft); }
-.ca-drw .ca-tab{ max-height:360px; }
+.ca-drw .ca-tab{ max-height:360px; flex-shrink:0; }
 .ca-drw tr.clic{ cursor:pointer; }
 .ca-drw tr.clic:hover td{ background:color-mix(in srgb, #FE5000 8%, var(--surface)); }
 .ca-drw tr.on td{ background:color-mix(in srgb, #FE5000 14%, var(--surface)); font-weight:700; }
 .ca-drw td.num, .ca-drw th.num{ text-align:right; font-variant-numeric:tabular-nums; }
+.ca-drw .dd-clic{ cursor:pointer; outline:1px solid transparent; transition:outline-color .15s; }
+.ca-drw .dd-clic:hover{ outline-color:#FE5000; }
+.ca-drw td.dd-link{ cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+.ca-drw td.dd-nome{ max-width:240px; overflow:hidden; text-overflow:ellipsis; }

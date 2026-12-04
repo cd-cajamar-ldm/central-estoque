@@ -1254,7 +1254,7 @@ const IR_INDICADORES_VERSION = 34; // mantido em sincronia com worker.js
    depois de um deploy, a página já vinha nova e o Worker continuava sendo o
    antigo, então o ciclo era reprocessado com o motor velho e o número não mudava.
    Com a versão na query, cada deploy é uma URL nova e o cache não alcança. */
-const IR_APP_VERSION = 'v352';
+const IR_APP_VERSION = 'v353';
 function irNovoWorker(){ return new Worker('js/worker.js?v=' + IR_APP_VERSION); }
 /* Ciclo calculado por um motor antigo é recalculado sozinho, com os dados que já
    estão no navegador.
@@ -2743,11 +2743,19 @@ function irDiaLocais(dia){
   return Array.from(doDia.values()).map(o=>{ const l = loc.get(o.local)||{}; return {...o, end:l.descricao||irDescLocal(o.local)||'', rua:irRuaDoLocal(l)||'(sem rua)'}; });
 }
 function irAbrirDiaDrawer(dia){
-  IR._dd = {dia, rua:'', oR:{c:'locais', d:-1}, oL:{c:'pdiv', d:-1}};
+  IR._dd = {dia, rua:'', oR:{c:'locais', d:-1}, oL:{c:'pdiv', d:-1}, oI:{c:'abs', d:-1}, it:null};
   irDesenharDiaDrawer();
 }
 function irDdOrd(qual, c){ const o = IR._dd[qual]; if(o.c===c) o.d = -o.d; else { o.c = c; o.d = -1; } irDesenharDiaDrawer(); }
 function irDdRua(r){ IR._dd.rua = IR._dd.rua===r ? '' : r; irDesenharDiaDrawer(); }
+/* Itens divergentes do dia: do dia inteiro, de uma rua ou de um local. */
+function irDdItens(tipo, val, ev){
+  if(ev) ev.stopPropagation();
+  const st = IR._dd; st.it = {tipo, val};
+  irDesenharDiaDrawer();
+  setTimeout(()=>{ const a = document.getElementById('ddItens'); if(a) a.scrollIntoView({behavior:'smooth', block:'start'}); }, 30);
+}
+function irDdItensFechar(){ IR._dd.it = null; irDesenharDiaDrawer(); }
 function irDdFechar(){ const el = document.getElementById('irDiaDrawer'); if(el){ el.classList.remove('on'); el.innerHTML = ''; } IR._dd = null; }
 function irDesenharDiaDrawer(){
   const st = IR._dd; if(!st) return;
@@ -2762,7 +2770,7 @@ function irDesenharDiaDrawer(){
   const th = (qual, c, rot, num)=>{ const o = st[qual], on = o.c===c; return `<th class="th-ord${on?' on':''}${num?' num':''}" onclick="irDdOrd('${qual}','${c}')">${rot}<i>${on?(o.d>0?'▲':'▼'):'↕'}</i></th>`; };
   const fi = irFmtInt;
   const tabRuas = `<div class="ca-tab"><table><thead><tr>${th('oR','rua','Rua')}${th('oR','locais','Locais',1)}${th('oR','pecasContadas','Peças',1)}${th('oR','pecasDivergentes','Peças div.',1)}</tr></thead><tbody>
-    ${ruas.length ? ruas.map(r=>`<tr class="clic${st.rua===r.rua?' on':''}" onclick='irDdRua(${JSON.stringify(r.rua).replace(/'/g,"&#39;")})'><td class="mono">${irEsc(r.rua)}</td><td class="num">${fi(r.locais)}</td><td class="num">${fi(r.pecasContadas)}</td><td class="num" style="${r.pecasDivergentes?'color:#FE5000;font-weight:700':''}">${fi(r.pecasDivergentes)}</td></tr>`).join('') : '<tr><td colspan="4">Sem detalhe</td></tr>'}
+    ${ruas.length ? ruas.map(r=>`<tr class="clic${st.rua===r.rua?' on':''}" onclick='irDdRua(${JSON.stringify(r.rua).replace(/'/g,"&#39;")})'><td class="mono">${irEsc(r.rua)}</td><td class="num">${fi(r.locais)}</td><td class="num">${fi(r.pecasContadas)}</td><td class="num${r.pecasDivergentes&&locais?' dd-link':''}" ${r.pecasDivergentes&&locais?`onclick='irDdItens("rua", ${JSON.stringify(r.rua).replace(/'/g,"&#39;")}, event)' title="Ver os itens divergentes da rua"`:''} style="${r.pecasDivergentes?'color:#FE5000;font-weight:700':''}">${fi(r.pecasDivergentes)}</td></tr>`).join('') : '<tr><td colspan="4">Sem detalhe</td></tr>'}
     </tbody><tfoot><tr><td>Total</td><td class="num">${fi(tot.l)}</td><td class="num">${fi(tot.p)}</td><td class="num">${fi(tot.d)}</td></tr></tfoot></table></div>`;
   let tabLoc = '';
   if(locais){
@@ -2770,17 +2778,34 @@ function irDesenharDiaDrawer(){
     const mostra = lst.slice(0, 600);
     tabLoc = `<div class="dd-sub"><b>Locais${st.rua?' · '+irEsc(st.rua):''}</b><span>${fi(lst.length)} locais${st.rua?` · <button type="button" class="btn-link" onclick="irDdRua('${irEsc(st.rua)}')">ver todas as ruas</button>`:''}</span></div>
     <div class="ca-tab"><table><thead><tr>${th('oL','end','Endereço')}${th('oL','rua','Rua')}${th('oL','usr','Usuário')}${th('oL','pecas','Peças',1)}${th('oL','itens','Itens div.',1)}${th('oL','pdiv','Peças div.',1)}${th('oL','vdiv','Valor div.',1)}</tr></thead><tbody>
-    ${mostra.length ? mostra.map(l=>`<tr><td class="mono">${irEsc(l.end||l.local)}</td><td class="mono">${irEsc(l.rua)}</td><td>${irEsc(irProdNome(l.usr))}</td><td class="num">${fi(l.pecas)}</td><td class="num">${fi(l.itens)}</td><td class="num" style="${l.pdiv?'color:#FE5000;font-weight:700':''}">${fi(l.pdiv)}</td><td class="num">${l.vdiv?'R$ '+fi(Math.round(l.vdiv)):'—'}</td></tr>`).join('') : '<tr><td colspan="7">Nenhum local.</td></tr>'}
+    ${mostra.length ? mostra.map(l=>`<tr><td class="mono">${irEsc(l.end||l.local)}</td><td class="mono">${irEsc(l.rua)}</td><td>${irEsc(irProdNome(l.usr))}</td><td class="num">${fi(l.pecas)}</td><td class="num">${fi(l.itens)}</td><td class="num${l.pdiv?' dd-link':''}" ${l.pdiv?`onclick="irDdItens('local','${irEsc(l.local)}', event)" title="Ver os itens divergentes do local"`:''} style="${l.pdiv?'color:#FE5000;font-weight:700':''}">${fi(l.pdiv)}</td><td class="num">${l.vdiv?'R$ '+fi(Math.round(l.vdiv)):'—'}</td></tr>`).join('') : '<tr><td colspan="7">Nenhum local.</td></tr>'}
     </tbody></table></div>${lst.length>mostra.length?`<p class="field-hint">Mostrando ${fi(mostra.length)} de ${fi(lst.length)}.</p>`:''}`;
   } else tabLoc = '<p class="field-hint">A lista local a local aparece quando as contagens do ciclo terminam de carregar.</p>';
+  let tabIt = '';
+  if(locais && st.it){
+    const porLocal = new Map(locais.map(l=>[l.local, l]));
+    const alvo = st.it.tipo==='local' ? locais.filter(l=>l.local===st.it.val) : (st.it.tipo==='rua' ? locais.filter(l=>l.rua===st.it.val) : locais);
+    const ids = new Set(alvo.map(l=>l.local));
+    const its = (IR.divergencias||[]).filter(d=>d.diferenca && ids.has(d.local)).map(d=>{ const l = porLocal.get(d.local)||{};
+      return {item:String(d.item||''), nome:d.itemNome||'', end:l.end||d.local, rua:l.rua||'', usr:l.usr||'', sis:d.qtdeSistema||0, fis:d.qtdeFisica||0, dif:d.diferenca, abs:Math.abs(d.diferenca), val:d.vlDivergencia||0, mot:d.motivo||''}; });
+    ord(its, st.oI, ['item','nome','end','rua','usr','mot']);
+    const rot = st.it.tipo==='local' ? 'local '+((porLocal.get(st.it.val)||{}).end||st.it.val) : (st.it.tipo==='rua' ? 'rua '+st.it.val : 'dia inteiro');
+    const tp = its.reduce((a,x)=>({f:a.f+Math.min(0,x.dif), s:a.s+Math.max(0,x.dif), v:a.v+x.val}), {f:0,s:0,v:0});
+    const rs = v=> (v<0?'−':(v>0?'+':''))+'R$ '+fi(Math.round(Math.abs(v)));
+    tabIt = `<div class="dd-sub" id="ddItens"><b>Itens divergentes · ${irEsc(rot)}</b><span>${fi(its.length)} itens · faltou ${fi(Math.abs(tp.f))} pç · sobrou ${fi(tp.s)} pç · net ${rs(tp.v)} · <button type="button" class="btn-link" onclick="irDdItensFechar()">fechar</button></span></div>
+    <div class="ca-tab"><table><thead><tr>${th('oI','item','Item')}${th('oI','nome','Descrição')}${th('oI','end','Endereço')}${th('oI','usr','Usuário')}${th('oI','sis','Sistema',1)}${th('oI','fis','Físico',1)}${th('oI','dif','Diferença',1)}${th('oI','val','Valor',1)}</tr></thead><tbody>
+    ${its.length ? its.slice(0,800).map(x=>`<tr><td class="mono">${irEsc(x.item)}</td><td class="dd-nome" title="${irEsc(x.nome)}">${irEsc(x.nome)}</td><td class="mono">${irEsc(x.end)}</td><td>${irEsc(irProdNome(x.usr))}</td><td class="num">${fi(x.sis)}</td><td class="num">${fi(x.fis)}</td><td class="num" style="color:${irCaCor(x.dif)};font-weight:700">${x.dif>0?'+':''}${fi(x.dif)}</td><td class="num" style="color:${irCaCor(x.val)}">${rs(x.val)}</td></tr>`).join('') : '<tr><td colspan="8">Nenhum item divergente.</td></tr>'}
+    </tbody></table></div>`;
+  }
   const pct = Math.round(tot.l/IR_META_DIARIA*100);
   el.innerHTML = `<div class="ca-dr-ov" onclick="irDdFechar()"></div><div class="ca-dr">
     <div class="ca-dr-h"><button type="button" onclick="irDdFechar()">✕</button><span class="mono">Contados por dia</span><b>${dt.toLocaleDateString('pt-BR')} · ${['domingo','segunda','terça','quarta','quinta','sexta','sábado'][dt.getDay()]}</b><small>${fi(tot.l)} locais · ${pct}% da meta de ${fi(IR_META_DIARIA)}</small></div>
     <div class="ca-dr-b">
-      <div class="ca-dr-k"><div><span>Locais contados</span><b>${fi(tot.l)}</b></div><div><span>Peças contadas</span><b>${fi(tot.p)}</b></div><div><span>Peças divergentes</span><b style="color:#FE5000">${fi(tot.d)}</b></div></div>
+      <div class="ca-dr-k"><div><span>Locais contados</span><b>${fi(tot.l)}</b></div><div><span>Peças contadas</span><b>${fi(tot.p)}</b></div><div class="${locais?'dd-clic':''}" ${locais?`onclick="irDdItens('dia','')" title="Ver os itens divergentes do dia"`:''}><span>Peças divergentes ${locais?'›':''}</span><b style="color:#FE5000">${fi(tot.d)}</b></div></div>
       <div class="dd-sub"><b>Ruas</b><span>clique numa rua para ver os locais dela</span></div>
       ${tabRuas}
       ${tabLoc}
+      ${tabIt}
     </div></div>`;
   el.classList.add('on');
 }
