@@ -373,3 +373,7 @@ img[data-foto]{ cursor:zoom-in; }
 .cv-copia:hover{ color:#FE5000; text-decoration:underline dotted; }
 
 .cv-liq{ padding:4px 10px; font-size:12px; border-radius:6px; background:#1F8A52; white-space:nowrap; }
+
+/* Selo "Ult. Atualização" no topo (data da importação mais recente das bases). */
+.cv-ult-atualiz{ align-self:center; color:var(--ink-soft); }
+.cv-ult-atualiz[hidden]{ display:none; }

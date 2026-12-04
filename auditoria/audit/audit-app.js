@@ -106,8 +106,7 @@ function audRenderHeaderBar(){
     </a>
     <img class="aud-hb-logo" src="brand/Logo_LDM_hor_2.png" alt="Loja do Mecânico">
     <div class="aud-hb-sep"></div>
-    <div class="aud-hb-group">Atualizado em <b>${dt?dt.toLocaleDateString('pt-BR'):'—'}</b></div>
-    <div class="aud-hb-group">às <b>${dt?dt.toLocaleTimeString('pt-BR'):'—'}</b></div>
+    <div class="aud-hb-group aud-hb-atualiz">${(window.LDM_ULT_ATUALIZACAO && dt) ? LDM_ULT_ATUALIZACAO.html(dt) : 'Ult. Atualização <b>—</b>'}</div>
     <div class="aud-hb-sep"></div>
     <div class="aud-hb-group">QUERY 0114 ${statusChip(!!m)}</div>
     <div class="aud-hb-group">QUERY 390 ${statusChip(!!m)}</div>
