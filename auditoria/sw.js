@@ -3,7 +3,7 @@
    Precache do shell do app + runtime cache (stale-while-revalidate)
    para os CDNs (fontes e SheetJS) usados pelo módulo de auditoria.
    ============================================================ */
-const CACHE_VERSION = 'central-estoque-v10';
+const CACHE_VERSION = 'central-estoque-v11';
 const PRECACHE_URLS = [
   './',
   './index.html',

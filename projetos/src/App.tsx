@@ -14,6 +14,7 @@ import { ContextoPermissoes, permissoesDe, sair, useSessao } from '@/estado/sess
 import { ContextoSituacoes, useConfiguracao } from '@/estado/configuracao';
 import { rotuloPapel } from '@/dominio/tipos';
 import { escreverRota, lerRota } from '@/lib/rota';
+import { textoUltAtualizacao } from '@/lib/datas';
 import type { Aba, Rota } from '@/lib/rota';
 import type { Projeto } from '@/dominio/tipos';
 
@@ -105,6 +106,8 @@ export default function App() {
     );
   }
 
+  const ultAtualizacao = textoUltAtualizacao(carteira.ultimaAtualizacao);
+
   return (
     <ContextoPermissoes.Provider value={permissoes}>
     <ContextoSituacoes.Provider value={configuracao.situacoes}>
@@ -124,6 +127,11 @@ export default function App() {
           <div className="mr-auto">
             <h1 className="font-titulo text-2xl font-extrabold leading-tight">Projetos</h1>
             <p className="text-[13px] text-white/60">CD Cajamar · acompanhamento de projetos e iniciativas</p>
+            {ultAtualizacao && (
+              <p className="mt-0.5 text-[11px] font-medium text-white/50" title="Última alteração gravada nos dados">
+                {ultAtualizacao.replace(/ \S+ \S+$/, '')} <b className="font-bold text-white/80">{ultAtualizacao.split(' ').slice(-2).join(' ')}</b>
+              </p>
+            )}
           </div>
           <div className="text-right text-xs">
             <p className="font-bold text-white/90">{sessao.pessoa.nome}</p>

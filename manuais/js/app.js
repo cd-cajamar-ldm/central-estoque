@@ -282,6 +282,12 @@
       var q = $('#libSearch').value.trim().toLowerCase();
       var vis = lista.filter(function (m) { return !q || [m.titulo, m.sistema, m.ambiente, m.autor].join(' ').toLowerCase().indexOf(q) >= 0; });
       $('#libEmpty').hidden = vis.length > 0;
+      /* "Ult. Atualização": o manual salvo mais recentemente neste navegador (os oficiais ficam de fora) */
+      if (window.LDM_ULT_ATUALIZACAO) {
+        var ult = 0;
+        lista.forEach(function (m) { if (!m.oficial && (m.atualizadoEm || 0) > ult) ult = m.atualizadoEm; });
+        LDM_ULT_ATUALIZACAO.set($('#libUlt'), ult || null);
+      }
       $('#libGrid').innerHTML = vis.map(function (m) {
         var img = primeiraImagem(m);
         var n = (m.passos || []).length;

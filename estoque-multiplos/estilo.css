@@ -19,6 +19,7 @@ button,select,input{font:inherit;color:inherit}
 .topo-titulo{flex:1;min-width:220px}
 .topo-titulo h1{font-size:22px;letter-spacing:-.01em}
 .topo-titulo p{font-size:13px;opacity:.85}
+.topo-atualiz{margin-top:2px;color:#fff}
 .topo-acoes{display:flex;gap:8px;flex-wrap:wrap}
 
 .btn{border:1px solid transparent;border-radius:8px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;background:none}

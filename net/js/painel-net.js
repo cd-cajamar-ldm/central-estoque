@@ -64,7 +64,7 @@ function classificaFluxo(obsRaw, leg){
   return {prefixo:cod || '(sem obs)', legenda:'', considerar:true};
 }
 var TETO_KEY = 'ldm-net-teto';
-var ST = {escopo:'mes', dados:null, calc:null, carregando:false, erro:null, mes:null, ord:'valor', em:null, pronto:false, quer:false, det:{}, detBusca:{}, teto:525000};
+var ST = {escopo:'mes', dados:null, calc:null, carregando:false, erro:null, mes:null, ord:'valor', em:null, dataEm:null, pronto:false, quer:false, det:{}, detBusca:{}, teto:525000};
 try { var t0 = parseFloat(localStorage.getItem(TETO_KEY)); if(t0 > 0) ST.teto = t0; } catch(e){}
 var FLUID = {};
 
@@ -544,6 +544,7 @@ function desenha(){
   var corpo = $('nd-corpo'), chips = null, em = $('nd-em');
   if(!corpo) return;
   if(em) em.textContent = ST.fonteTxt || (ST.em ? 'nuvem · '+ST.em.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '');
+  if(window.netSelo) window.netSelo();
   if(ST.carregando && !ST.calc){
     corpo.innerHTML = '<div class="nd-ponte"><div class="nd-skel"></div><div></div><div class="nd-skel"></div><div></div><div class="nd-skel"></div></div><div class="nd-grid nd-g2"><div class="nd-skel" style="height:340px"></div><div class="nd-skel" style="height:340px"></div></div>';
     if(chips) chips.innerHTML = '';
@@ -586,6 +587,20 @@ function desenha(){
   ajusta();
 }
 
+/* "Ult. Atualização": quando o Inventário Rotativo subiu a QRY410 (net410) para a nuvem —
+   o cabeçalho (parte 0) da ir_dados. Só aparece para quem também enxerga o Inventário (RLS);
+   senão o selo fica escondido. Na pasta conectada vale a data do arquivo. */
+function dataDaNuvem(){
+  try {
+    window.ldmSupa.from('ir_dados').select('atualizado_em').eq('chave','net410').eq('parte',0)
+      .order('atualizado_em',{ascending:false}).limit(1)
+      .then(function(r){
+        var em = r && !r.error && r.data && r.data[0] && r.data[0].atualizado_em;
+        if(em && ST.fonte === 'nuvem'){ ST.dataEm = em; if(window.netSelo) window.netSelo(); }
+      }, function(){});
+  } catch(e){}
+}
+
 async function carregar(forcar){
   if(ST.carregando) return;
   if(ST.calc && !forcar){ desenha(); return; }
@@ -597,11 +612,12 @@ async function carregar(forcar){
       if(forcar && NP.conectada()) loc = await NP.sincronizar(true);
       if(!loc) loc = await NP.dadosLocais();
     }
-    if(loc){ ST.dados = loc.dados; ST.fonte = 'pasta'; ST.fonteTxt = loc.txt; }
+    if(loc){ ST.dados = loc.dados; ST.fonte = 'pasta'; ST.fonteTxt = loc.txt; ST.dataEm = loc.em || null; }
     else {
       var r = await window.ldmSupa.rpc('net_fluxo');
       if(r.error) throw r.error;
-      ST.dados = r.data; ST.fonte = 'nuvem'; ST.fonteTxt = '';
+      ST.dados = r.data; ST.fonte = 'nuvem'; ST.fonteTxt = ''; ST.dataEm = null;
+      dataDaNuvem();
     }
     calcula(); ST.em = new Date();
     if(ST.fonte === 'nuvem') ST.fonteTxt = 'nuvem · '+ST.em.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -632,8 +648,8 @@ document.addEventListener('click', function(e){
 window.NETDASH = {
   /* dados novos vindos da pasta conectada (ou null ao desconectar) */
   usarDados: function(loc){
-    if(!loc){ ST.calc = null; ST.dados = null; ST.det = {}; ST.detBusca = {}; if(ST.pronto && ST.quer) carregar(false); return; }
-    ST.dados = loc.dados; ST.fonte = 'pasta'; ST.fonteTxt = loc.txt; ST.det = {}; ST.detBusca = {};
+    if(!loc){ ST.calc = null; ST.dados = null; ST.dataEm = null; ST.det = {}; ST.detBusca = {}; if(ST.pronto && ST.quer) carregar(false); return; }
+    ST.dados = loc.dados; ST.fonte = 'pasta'; ST.fonteTxt = loc.txt; ST.dataEm = loc.em || null; ST.det = {}; ST.detBusca = {};
     calcula(); ST.em = new Date(); desenha();
   },
   abrir: function(){ ST.quer = true; if(ST.pronto) carregar(false); },

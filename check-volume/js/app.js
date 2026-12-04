@@ -6,7 +6,7 @@
    O andamento da conferência de cada entrega fica neste navegador
    (localStorage) — é rascunho de quem está bipando.
    ============================================================ */
-const CV_VERSAO = 35; // subir a cada alteração (aparece no rodapé do menu; trocar também o ?v= no index.html e o CACHE_VERSION do sw.js)
+const CV_VERSAO = 36; // subir a cada alteração (aparece no rodapé do menu; trocar também o ?v= no index.html e o CACHE_VERSION do sw.js)
 const CV_TAB = 'app_dados', CV_APP = 'checkvolume';
 const CV_TITULOS = {
   conferir: ['Conferir entrega', 'Informe a entrega e bipe os EANs das peças.'],
@@ -1723,7 +1723,14 @@ function cvExportar(){
 /* ---------- navegação / estado ---------- */
 const VIEWS = {conferir: viewConferir, entregas: viewEntregas, historico: viewHistorico, gestao: viewGestao, soltos: viewSoltos, dashboard: viewDashboard, configuracoes: viewConfig};
 function renderMsg(){ const el = $('cvMsg'); if(el) el.textContent = CV.ocupado ? '⏳ ' + CV.msg : ''; }
+/* Selo "Ult. Atualização" do topo: a importação mais recente entre as bases (QRY0180, QRY0390, EANs, fotos). */
+function cvUltAtualizacao(){
+  let ult = '';
+  for(const k in (CV.meta || {})){ const m = CV.meta[k]; if(m && m.importadoEm && m.importadoEm > ult) ult = m.importadoEm; }
+  return ult;
+}
 function renderView(){
+  if(window.LDM_ULT_ATUALIZACAO) LDM_ULT_ATUALIZACAO.set($('cvUltAtualiz'), cvUltAtualizacao());
   if(CV.erro && !CV.ent.length && !CV.saldo.length && CV.tab !== 'configuracoes'){ $('viewRoot').innerHTML = vazio(); return; }
   if(somenteLeitura() && CV.tab === 'configuracoes') CV.tab = 'conferir';
   if(!VIEWS[CV.tab]) CV.tab = 'conferir';

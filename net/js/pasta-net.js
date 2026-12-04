@@ -148,7 +148,7 @@ async function sincronizar(forcar){
   finally { P.ocupado = false; render(); }
 }
 function montaRetorno(dados, meta){
-  return {dados:dados, txt:'pasta · '+meta.nome+' · '+quando(meta.modificadoEm)};
+  return {dados:dados, txt:'pasta · '+meta.nome+' · '+quando(meta.modificadoEm), em:meta.modificadoEm};
 }
 function agendar(){
   if(P.timer || !P.handle) return;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import type { Grupo, Pessoa, Quadro, StatusTarefa, Tarefa } from '@/dominio/tipos';
+import { maisRecente } from '@/lib/datas';
 
 /* Erro do PostgREST vira mensagem legivel. 42501 e a negativa de RLS:
    sem tradutor, o usuario ve um codigo e nao entende que faltou
@@ -130,7 +131,19 @@ interface Carteira {
   pessoas: Pessoa[];
   carregando: boolean;
   erro: string | null;
+  /* Ultima mudanca gravada no modulo (quadro ou tarefa), para o selo
+     "Ult. Atualização" do topo. */
+  ultimaAtualizacao: string | null;
   recarregar: () => Promise<void>;
+}
+
+/* atualizado_em da tarefa mexida por ultimo (o gatilho do banco carimba
+   a cada update). Falha aqui nao derruba a tela: so fica sem o selo. */
+async function ultimaTarefaAlterada(): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('tarefas').select('atualizado_em').order('atualizado_em', { ascending: false }).limit(1);
+  if (error) return null;
+  return (data?.[0] as { atualizado_em?: string } | undefined)?.atualizado_em ?? null;
 }
 
 export function useQuadros(pronto = true): Carteira {
@@ -138,6 +151,7 @@ export function useQuadros(pronto = true): Carteira {
   const [pessoas, setPessoas] = useState<Pessoa[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [ultimaAtualizacao, setUltimaAtualizacao] = useState<string | null>(null);
   /* So a primeira carga troca a tela inteira por "Carregando…" — uma
      edicao qualquer tambem recarrega a lista, e sem esta guarda a
      pagina piscava a cada troca. */
@@ -147,9 +161,10 @@ export function useQuadros(pronto = true): Carteira {
     if (!pronto) return;
     if (!jaCarregouUmaVez.current) setCarregando(true);
     try {
-      const [q, p] = await Promise.all([listarQuadros(), listarPessoas()]);
+      const [q, p, t] = await Promise.all([listarQuadros(), listarPessoas(), ultimaTarefaAlterada()]);
       setQuadros(q);
       setPessoas(p);
+      setUltimaAtualizacao(maisRecente(t, ...q.map((x) => x.atualizado_em)));
       setErro(null);
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -161,7 +176,7 @@ export function useQuadros(pronto = true): Carteira {
 
   useEffect(() => { void recarregar(); }, [recarregar]);
 
-  return { quadros, pessoas, carregando, erro, recarregar };
+  return { quadros, pessoas, carregando, erro, ultimaAtualizacao, recarregar };
 }
 
 interface DetalheQuadro {

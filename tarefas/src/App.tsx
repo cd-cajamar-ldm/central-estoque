@@ -10,6 +10,7 @@ import { useQuadros } from '@/estado/dados';
 import { ContextoPermissoes, permissoesDe, sair, useSessao } from '@/estado/sessao';
 import { rotuloPapel } from '@/dominio/tipos';
 import { escreverRota, lerRota } from '@/lib/rota';
+import { maisRecente, textoUltAtualizacao } from '@/lib/datas';
 import type { Aba, Rota } from '@/lib/rota';
 import type { Quadro } from '@/dominio/tipos';
 
@@ -49,6 +50,15 @@ export default function App() {
   const pronto = !sessao.carregando && !!sessao.usuario;
   const carteira = useQuadros(pronto);
   const permissoes = useMemo(() => permissoesDe(sessao), [sessao]);
+  /* Selo "Ult. Atualização": no quadro aberto, a ultima mudanca dele;
+     nas outras telas, a ultima mudanca do modulo (inclui o que foi
+     gravado num quadro aberto depois da ultima carga da lista). */
+  const [ultQuadro, setUltQuadro] = useState<{ id: string; quando: string | null } | null>(null);
+  const [ultVista, setUltVista] = useState<string | null>(null);
+  const aoMudarAtualizacaoDoQuadro = useCallback((id: string, quando: string | null) => {
+    setUltQuadro((atual) => (atual?.id === id && atual.quando === quando ? atual : { id, quando }));
+    setUltVista((atual) => maisRecente(atual, quando));
+  }, []);
 
   const selecionado = rota.quadroId
     ? carteira.quadros.find((q) => q.id === rota.quadroId) ?? null
@@ -73,6 +83,12 @@ export default function App() {
       </div>
     );
   }
+
+  const ultAtualizacao = textoUltAtualizacao(
+    selecionado
+      ? (ultQuadro?.id === selecionado.id ? ultQuadro.quando : selecionado.atualizado_em)
+      : maisRecente(carteira.ultimaAtualizacao, ultVista),
+  );
 
   const { titulo, sub } = selecionado ? { titulo: selecionado.nome, sub: selecionado.descricao ?? '' } : TITULOS[aba];
 
@@ -104,6 +120,11 @@ export default function App() {
           <div className="min-w-0">
             <h1 className="truncate font-titulo text-2xl font-extrabold leading-tight text-white">{titulo}</h1>
             {sub && <p className="mt-0.5 truncate text-sm text-[#DCE1F7]">{sub}</p>}
+            {ultAtualizacao && (
+              <p className="mt-1 truncate text-xs font-medium text-[#C9D0F2]" title="Última alteração gravada nos dados">
+                {ultAtualizacao.replace(/ \S+ \S+$/, '')} <b className="font-bold text-white">{ultAtualizacao.split(' ').slice(-2).join(' ')}</b>
+              </p>
+            )}
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-3 text-right text-xs">
             <div>
@@ -121,6 +142,7 @@ export default function App() {
               quadro={selecionado}
               pessoas={carteira.pessoas}
               aoVoltar={() => ir({ aba: 'quadros', quadroId: null })}
+              aoMudarAtualizacao={aoMudarAtualizacaoDoQuadro}
             />
           ) : (
             <>

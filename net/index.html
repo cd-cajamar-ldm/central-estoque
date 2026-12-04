@@ -86,6 +86,8 @@
   .theme-knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--orange);display:flex;align-items:center;justify-content:center;color:#fff;transition:left .3s cubic-bezier(.2,.8,.2,1);box-shadow:0 3px 8px -2px rgba(254,80,0,.6);}
   .theme-switch.on .theme-knob{left:29px;}
 
+  .ult-atualiz-top{color:var(--ink-soft);}
+  .ult-atualiz-top[hidden]{display:none;}
   .view[hidden]{display:none;}
 
   /* Casca inicial do NET — conteúdo entra nos próximos passos */
@@ -364,6 +366,7 @@
         <p id="tab-subtitle" hidden></p>
       </div>
       <div class="topbar-actions">
+        <span id="ultAtualiz" class="ult-atualiz-top" hidden></span>
         <button class="theme-switch" id="themeSwitch" type="button" aria-label="Alternar tema claro/escuro">
           <span class="theme-knob" id="themeKnob"></span>
         </button>
@@ -526,6 +529,7 @@ document.getElementById('brandLogo').addEventListener('click', function(){
     subtitleEl.hidden = !TAB_LABELS[tab][1];
     try { history.replaceState(null, '', '#' + (sec || tab)); } catch(e){}
     if(tab === 'net' && window.NETDASH) window.NETDASH.abrir();
+    if(window.netSelo) window.netSelo();
   }
   document.getElementById('cfg-nav').addEventListener('click', function(e){
     var b = e.target.closest('button[data-cfg]'); if(b) mostraSecao(b.dataset.cfg);
@@ -552,6 +556,7 @@ document.getElementById('brandLogo').addEventListener('click', function(){
 <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script async src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="../vendor/ult-atualizacao.js"></script>
 <script src="js/app.js"></script>
 <script src="js/relatorio.js"></script>
 <script src="js/painel-net.js"></script>

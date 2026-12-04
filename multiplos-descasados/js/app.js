@@ -14,7 +14,7 @@
    do Inventário: as bases são as mesmas (QRY0390, ZBIQ0051, SIGEQ278), mas o
    recorte guardado aqui é só o dos componentes de múltiplo.
    ============================================================ */
-const MD_APP_VERSION = 'v32';
+const MD_APP_VERSION = 'v33';
 const MD = {
   estrutura:null, saldos:null, precos:null, estoques:null,
   estruturaMeta:null, saldoMeta:null, precoMeta:null, estoquesMeta:null,
@@ -1659,9 +1659,22 @@ const MD_TELAS = {
   importacao:['Importação','ZBIQ0051, QRY0390, SIGEQ278 e QRY0160 — as bases do módulo.']
 };
 let irUltimaTelaRenderizada = null;
+/* Selo "Ult. Atualização" do topo: a importação mais recente entre as bases
+   (os metas vêm junto da nuvem, então vale a data de quem importou). */
+function mdAtualizaTopo(){
+  const el = document.getElementById('topAtualizacao');
+  if(!el || !window.LDM_ULT_ATUALIZACAO) return;
+  let ult = 0;
+  for(const m of [MD.saldoMeta, MD.estruturaMeta, MD.precoMeta, MD.estoquesMeta]){
+    const t = m && m.importadoEm ? Date.parse(m.importadoEm) : NaN;
+    if(!isNaN(t) && t > ult) ult = t;
+  }
+  LDM_ULT_ATUALIZACAO.set(el, ult || '');
+}
 function irRenderView(){
   const raiz = document.getElementById('viewRoot');
   if(!raiz) return;
+  mdAtualizaTopo();
   // Expandir/recolher uma linha do pivô (ou qualquer outra ação que force um
   // re-render dentro da MESMA aba) troca o innerHTML inteiro — e sem isso a
   // rolagem interna da tabela (.md-piv-wrap tem overflow próprio) voltava pro

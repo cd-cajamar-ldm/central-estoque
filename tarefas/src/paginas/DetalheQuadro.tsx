@@ -12,7 +12,7 @@ import {
   PRIORIDADES, STATUS_ENCERRADOS, STATUS_TAREFA, rotuloPrioridade, rotuloStatus,
 } from '@/dominio/tipos';
 import type { Grupo, ItemChecklist, Pessoa, Prioridade, Quadro as TipoQuadro, StatusTarefa, Tarefa } from '@/dominio/tipos';
-import { formatarData, hojeIso } from '@/lib/datas';
+import { formatarData, hojeIso, maisRecente } from '@/lib/datas';
 import Checklist, { progressoDoChecklist } from '@/componentes/Checklist';
 
 type Visao = 'quadro' | 'tabela';
@@ -22,10 +22,17 @@ interface Props {
   quadro: TipoQuadro;
   pessoas: Pessoa[];
   aoVoltar: () => void;
+  /* Avisa o topo da tela quando o quadro mudou por ultimo (selo
+     "Ult. Atualização"): a tarefa mexida mais recentemente ou o proprio quadro. */
+  aoMudarAtualizacao?: (quadroId: string, quando: string | null) => void;
 }
 
-export default function DetalheQuadro({ quadro, pessoas, aoVoltar }: Props) {
+export default function DetalheQuadro({ quadro, pessoas, aoVoltar, aoMudarAtualizacao }: Props) {
   const { grupos, tarefas, carregando, erro, recarregar } = useDetalheQuadro(quadro.id);
+  useEffect(() => {
+    if (carregando) return;
+    aoMudarAtualizacao?.(quadro.id, maisRecente(quadro.atualizado_em, ...tarefas.map((t) => t.atualizado_em)));
+  }, [aoMudarAtualizacao, carregando, quadro.id, quadro.atualizado_em, tarefas]);
   const permissoes = usePermissoes();
   const [visao, setVisao] = useState<Visao>(() => {
     try { return (localStorage.getItem(CHAVE_VISAO) as Visao) || 'quadro'; } catch { return 'quadro'; }

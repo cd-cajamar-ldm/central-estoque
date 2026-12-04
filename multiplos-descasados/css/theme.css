@@ -199,6 +199,9 @@ button{ font-family:inherit; cursor:pointer; }
   flex-shrink:0; flex-wrap:wrap;
 }
 .topbar-titles{ min-width:0; }
+/* Selo "Ult. Atualização" (../vendor/ult-atualizacao.js): fica à direita, antes do switch de tema. */
+.topbar-atualizacao{ margin-left:auto; color:var(--ink-soft,var(--ink)); }
+.topbar-atualizacao:not([hidden]) + .theme-switch{ margin-left:0; }
 .topbar h1{ font-family:'Poppins',sans-serif; font-size:19px; font-weight:800; color:var(--ink); letter-spacing:-.01em; }
 /* Switch de tema igual ao da Oficina LDM. */
 .theme-switch{ position:relative; width:46px; height:24px; border-radius:999px; background:var(--surface2); border:1px solid var(--line); cursor:pointer; flex-shrink:0; margin-left:auto; padding:0; }
