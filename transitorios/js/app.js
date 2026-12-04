@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v25';
+const IR_APP_VERSION = 'v29';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -567,12 +567,20 @@ function irTransLogsPresentes(){
    dele saía do gráfico e da tabela sem dizer de quantos dias estava falando, o
    que não serve pra cobrar responsável. Saldo sem data cai em D+7 pelo mesmo
    motivo: se ninguém sabe quando entrou, é caso de cobrança, não de folga. */
-const IR_TRANS_FAIXAS = ['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+/* D+M: saldo parado há UM MÊS OU MAIS (30 dias ou mais). Com ele o D+7 deixa de ser
+   "sete dias ou mais" e passa a ser de 7 a 29 dias; saldo sem data cai em D+M, a pior
+   faixa, pelo mesmo motivo de antes. */
+const IR_TRANS_FAIXAS = ['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7','D+M'];
 const IR_TRANS_FAIXA_MAX = 7;
+const IR_TRANS_FAIXA_M = 30;
+// Nome mostrado na tela: D+7 vira "D+Semana" (7 a 29 dias) e D+M vira "D+Mês" (30 dias ou mais).
+function irTransFaixaRot(f){ return f==='D+7' ? 'D+Semana' : (f==='D+M' ? 'D+Mês' : f); }
+function irTransFaixaDica(f){ return f==='D+7' ? 'De 7 a 29 dias' : (f==='D+M' ? '30 dias ou mais' : ''); }
 function irTransFaixa(dia, hoje){
-  if(!dia) return 'D+'+IR_TRANS_FAIXA_MAX;
+  if(!dia) return 'D+M';
   const d = Math.round((hoje - Date.parse(dia+'T00:00:00')) / 86400000);
   if(d <= 0) return 'D0';
+  if(d >= IR_TRANS_FAIXA_M) return 'D+M';
   if(d >= IR_TRANS_FAIXA_MAX) return 'D+'+IR_TRANS_FAIXA_MAX;
   return 'D+'+d;
 }
@@ -599,8 +607,8 @@ function irTransIdade(locais){
       }
     }else if(temData){
       // Endereço que a QRY0160 nunca viu (só está na 390) não tem data nenhuma —
-      // mesmo critério do dia vazio: cai no D+7, não some da conta.
-      const f = 'D+'+IR_TRANS_FAIXA_MAX;
+      // mesmo critério do dia vazio: cai no D+M, não some da conta.
+      const f = 'D+M';
       r[f] += l.qtd||0; v[f] += l.valor||0;
     }else{
       semDataQtd += l.qtd||0; semDataValor += l.valor||0;
@@ -743,18 +751,18 @@ function irTransCelExportar(){
   const L = irTransCelLinhas(d), cor = IR_TRANS_SETOR_COR[d.setor] || '#001A72';
   const foto = i=>{ const u = irTransFotoGet(i); return u ? `<img class="f" src="${irEsc(IR_TRANS_FOTO_SITE+u)}" width="28" height="28" title="Clique para ampliar">` : ''; };
   const tot = L.reduce((t,x)=>({q:t.q+x.qtd, v:t.v+x.valor, d:t.d+x.dup}),{q:0,v:0,d:0});
-  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${irEsc(d.local)} ${irEsc(d.faixa)}</title>
+  const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${irEsc(d.local)} ${irEsc(irTransFaixaRot(d.faixa))}</title>
 <style>body{font:12px Arial,sans-serif;color:#1D1F2A;margin:20px}h1{font-size:16px;margin:0 0 4px}p{margin:0 0 12px;color:#555}
 table{border-collapse:collapse;width:100%}th{background:${cor};color:#fff;text-align:left;padding:5px 8px;font-size:11px;text-transform:uppercase}
 td{padding:3px 8px;border-bottom:1px solid #E4E7EE}.n{text-align:right;white-space:nowrap}.dup{color:#C83812;font-weight:700}tfoot td{font-weight:700;border-top:2px solid ${cor}}img.f{object-fit:contain;cursor:zoom-in}#z{display:none;position:fixed;inset:0;background:rgba(15,21,48,.75);z-index:9;align-items:center;justify-content:center;cursor:zoom-out}#z.on{display:flex}#z div{background:#fff;border-radius:12px;padding:14px;max-width:min(560px,92vw);text-align:center}#z img{max-width:100%;max-height:70vh;object-fit:contain}#z span{display:block;margin-top:8px;font-size:12px}</style></head><body>
 <h1>${irEsc(d.local)} — ${irEsc(irTransNome(d.local))} · ${irEsc(IR_TRANS_SETOR_NOME[d.setor]||'')}</h1>
-<p>Parado há ${irEsc(d.faixa)} · ${L.length} itens · gerado em ${new Date().toLocaleString('pt-BR')}</p>
+<p>Parado há ${irEsc(irTransFaixaRot(d.faixa))}${irTransFaixaDica(d.faixa)?' ('+irTransFaixaDica(d.faixa)+')':''} · ${L.length} itens · gerado em ${new Date().toLocaleString('pt-BR')}</p>
 <table><thead><tr><th></th><th>Item</th><th>EAN</th><th>Descrição</th><th class="n">Peças</th><th class="n">Valor</th><th class="n">Prov. dupl.</th><th class="n">Parado</th></tr></thead><tbody>
 ${L.map(x=>`<tr><td>${foto(x.item)}</td><td>${irEsc(x.item)}</td><td>${irEsc(x.ean)}</td><td>${irEsc(x.nome)}</td><td class="n">${irFmtInt(x.qtd)}</td><td class="n">${irFmtMoney(x.valor)}</td><td class="n ${x.dup>0?'dup':''}">${x.dup>0?irFmtMoney(x.dup):'—'}</td><td class="n">${irFmtInt(x.dias)} d</td></tr>`).join('')}
 </tbody><tfoot><tr><td colspan="4">Total</td><td class="n">${irFmtInt(tot.q)}</td><td class="n">${irFmtMoney(tot.v)}</td><td class="n dup">${tot.d>0?irFmtMoney(tot.d):'—'}</td><td></td></tr></tfoot></table><div id="z"></div><script>var z=document.getElementById('z');document.addEventListener('click',function(e){var t=e.target;if(t.className==='f'){var tr=t.closest('tr'),n=tr&&tr.cells[3]?tr.cells[3].textContent:'';z.innerHTML='<div><img src="'+t.src+'"><span></span></div>';z.querySelector('span').textContent=n;z.className='on'}else z.className=''});document.addEventListener('keydown',function(e){if(e.key==='Escape')z.className=''});<\/script></body></html>`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([html], {type:'text/html;charset=utf-8'}));
-  a.download = ('transitorio-'+d.local+'-'+d.faixa).replace(/[^\w.-]+/g,'_')+'.html';
+  a.download = ('transitorio-'+d.local+'-'+irTransFaixaRot(d.faixa)).replace(/[^\w.-]+/g,'_')+'.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 }
@@ -1234,7 +1242,7 @@ function irTransPainelSetorReport(g, classe){
             <th colspan="${cols.length}">Peças paradas há — prazo de ${IR_TRANS_PRAZO_H}h</th>
             <th rowspan="2" class="num">Valor</th>
             <th rowspan="2" class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>
-        <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}">${irEsc(l)}</th>`).join('')}</tr>`
+        <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}"${irTransFaixaDica(l)?` title="${irTransFaixaDica(l)}"`:''}>${irEsc(irTransFaixaRot(l))}</th>`).join('')}</tr>`
           : `<tr><th>Local</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th>
             <th class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>`}
       </thead>
@@ -1349,7 +1357,7 @@ function irTransIdadeMaxDias(locais){
   let max = null;
   for(const l of locais){
     const pd = l.porDia;
-    if(!pd || !Object.keys(pd).length){ max = IR_TRANS_FAIXA_MAX; continue; }
+    if(!pd || !Object.keys(pd).length){ max = IR_TRANS_FAIXA_M; continue; }
     for(const dia in pd){
       if(!pd[dia]) continue;
       const d = Math.max(0, Math.round((hoje - Date.parse(dia+'T00:00:00')) / 86400000));
@@ -1387,7 +1395,7 @@ function irTransRenderOfensores(ofensores){
       ${ofensores.map(o=>`<div class="rp-ofensor-card">
         <div class="rp-ofensor-top">
           <span class="rp-ofensor-cod">${irEsc(o.chave)}</span>
-          <span class="rp-ofensor-dias">${o.idade>=IR_TRANS_FAIXA_MAX?IR_TRANS_FAIXA_MAX+'d+':irFmtInt(o.idade)+'d'}</span>
+          <span class="rp-ofensor-dias">${o.idade>=IR_TRANS_FAIXA_M?IR_TRANS_FAIXA_M+'d+':irFmtInt(o.idade)+'d'}</span>
         </div>
         <span class="rp-ofensor-setor">${irEsc(IR_TRANS_SETOR_NOME[o.setor]||o.setor)}</span>
         <span class="rp-ofensor-valor">${irFmtMoney(o.valor)}</span>
@@ -1492,16 +1500,29 @@ const IR_BASES_FRESCOR = [
   {id:'QRY0014', rot:'Endereços',     lim:30},
   {id:'QRY410',  rot:'NET',           lim:24*7}
 ];
+// Data de cada relatório: a do ARQUIVO que o Almoxarifado entregou (config
+// 'transitorio-almox'); se este computador nunca recebeu arquivo novo de lá, usa o
+// momento em que o relatório foi processado no app. Relatório sem nenhuma data não
+// aparece (sem "sem arquivo" no topo).
+function irTransBaseData(id){
+  const d = (IR.almoxDatas||{})[id]; if(d) return d;
+  const iso = id==='QRY0390' ? ((IR.est390Ficha||{}).importadoEm || ((IR.est390Meta||{}).fonte==='390' ? IR.est390Meta.importadoEm : ''))
+    : id==='QRY0160' ? ((IR.est390Meta||{}).fonte==='160' ? IR.est390Meta.importadoEm : '')
+    : id==='QRY0014' ? (IR.q14||{}).importadoEm
+    : id==='QRY410' ? (IR.net410Data||{}).processedAt : '';
+  const t = iso ? Date.parse(iso) : 0;
+  return isNaN(t) ? 0 : t;
+}
 function irTransBasesHtml(){
-  const d = IR.almoxDatas || {}, agora = Date.now(), p2 = n=>String(n).padStart(2,'0');
+  const agora = Date.now(), p2 = n=>String(n).padStart(2,'0');
   const chips = IR_BASES_FRESCOR.map(b=>{
-    const t = d[b.id] || 0;
-    if(!t) return `<span class="rp-base rp-base-off"><i></i>${b.rot} <b>${b.id}</b> — sem arquivo</span>`;
+    const t = irTransBaseData(b.id);
+    if(!t) return '';
     const dt = new Date(t), h = (agora - t)/36e5;
     const cls = h <= b.lim ? 'ok' : (h <= b.lim*2 ? 'atencao' : 'atraso');
     return `<span class="rp-base rp-base-${cls}" title="${irEsc(dt.toLocaleString('pt-BR'))}"><i></i>${b.rot} <b>${b.id}</b> ${p2(dt.getDate())}/${p2(dt.getMonth()+1)} ${p2(dt.getHours())}:${p2(dt.getMinutes())}</span>`;
   }).join('');
-  return `<div class="rp-hero-bases"><span class="rp-hero-bases-lbl">Última atualização dos relatórios</span>${chips}</div>`;
+  return chips ? `<div class="rp-hero-bases"><span class="rp-hero-bases-lbl">Última atualização dos relatórios</span>${chips}</div>` : '';
 }
 function irTransBoletimHtml(classe){
   // Zera a cada render pra não acumular detalhe de tabelas antigas na memória.
@@ -1535,7 +1556,7 @@ function irTransBoletimHtml(classe){
             transitório e afogariam o relatório. Ele continua visível na tela,
             que é onde se resolve o cadastro. */''}
       ${setores.map(g=>irTransPainelSetorReport(g, classe)).join('')}
-      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é acumulativo: sete dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
+      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+Semana é de 7 a 29 dias e D+Mês é 30 dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
     </div>
   </div>`
 }
