@@ -13,7 +13,7 @@
    Consequência a conhecer: em um navegador onde o Inventário nunca importou a
    390, esta tela não tem o que mostrar — e diz isso, em vez de aparecer vazia.
    ============================================================ */
-const IR_APP_VERSION = 'v26';
+const IR_APP_VERSION = 'v27';
 const IR = {
   est390Meta:null, est390Locais:null, _est390Loading:false,
   transSetores:null, transClasses:null, transNomes:null, transExpandido:null,
@@ -567,12 +567,17 @@ function irTransLogsPresentes(){
    dele saía do gráfico e da tabela sem dizer de quantos dias estava falando, o
    que não serve pra cobrar responsável. Saldo sem data cai em D+7 pelo mesmo
    motivo: se ninguém sabe quando entrou, é caso de cobrança, não de folga. */
-const IR_TRANS_FAIXAS = ['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7'];
+/* D+M: saldo parado há UM MÊS OU MAIS (30 dias ou mais). Com ele o D+7 deixa de ser
+   "sete dias ou mais" e passa a ser de 7 a 29 dias; saldo sem data cai em D+M, a pior
+   faixa, pelo mesmo motivo de antes. */
+const IR_TRANS_FAIXAS = ['D0','D+1','D+2','D+3','D+4','D+5','D+6','D+7','D+M'];
 const IR_TRANS_FAIXA_MAX = 7;
+const IR_TRANS_FAIXA_M = 30;
 function irTransFaixa(dia, hoje){
-  if(!dia) return 'D+'+IR_TRANS_FAIXA_MAX;
+  if(!dia) return 'D+M';
   const d = Math.round((hoje - Date.parse(dia+'T00:00:00')) / 86400000);
   if(d <= 0) return 'D0';
+  if(d >= IR_TRANS_FAIXA_M) return 'D+M';
   if(d >= IR_TRANS_FAIXA_MAX) return 'D+'+IR_TRANS_FAIXA_MAX;
   return 'D+'+d;
 }
@@ -599,8 +604,8 @@ function irTransIdade(locais){
       }
     }else if(temData){
       // Endereço que a QRY0160 nunca viu (só está na 390) não tem data nenhuma —
-      // mesmo critério do dia vazio: cai no D+7, não some da conta.
-      const f = 'D+'+IR_TRANS_FAIXA_MAX;
+      // mesmo critério do dia vazio: cai no D+M, não some da conta.
+      const f = 'D+M';
       r[f] += l.qtd||0; v[f] += l.valor||0;
     }else{
       semDataQtd += l.qtd||0; semDataValor += l.valor||0;
@@ -1234,7 +1239,7 @@ function irTransPainelSetorReport(g, classe){
             <th colspan="${cols.length}">Peças paradas há — prazo de ${IR_TRANS_PRAZO_H}h</th>
             <th rowspan="2" class="num">Valor</th>
             <th rowspan="2" class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>
-        <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}">${irEsc(l)}</th>`).join('')}</tr>`
+        <tr>${cols.map(l=>`<th class="num ${irTransDentroDoPrazo(l)?'ok':'atraso'}"${l==='D+M'?' title="Um mês ou mais (30 dias ou mais)"':l==='D+7'?' title="De 7 a 29 dias"':''}>${irEsc(l)}</th>`).join('')}</tr>`
           : `<tr><th>Local</th><th>Descrição</th><th class="num">Peças</th><th class="num">Valor</th>
             <th class="num" title="Saldo que pode estar duplicado: item com ganho no NET do ano (QRY410) e saldo parado aqui">Prov. duplicidade</th></tr>`}
       </thead>
@@ -1349,7 +1354,7 @@ function irTransIdadeMaxDias(locais){
   let max = null;
   for(const l of locais){
     const pd = l.porDia;
-    if(!pd || !Object.keys(pd).length){ max = IR_TRANS_FAIXA_MAX; continue; }
+    if(!pd || !Object.keys(pd).length){ max = IR_TRANS_FAIXA_M; continue; }
     for(const dia in pd){
       if(!pd[dia]) continue;
       const d = Math.max(0, Math.round((hoje - Date.parse(dia+'T00:00:00')) / 86400000));
@@ -1387,7 +1392,7 @@ function irTransRenderOfensores(ofensores){
       ${ofensores.map(o=>`<div class="rp-ofensor-card">
         <div class="rp-ofensor-top">
           <span class="rp-ofensor-cod">${irEsc(o.chave)}</span>
-          <span class="rp-ofensor-dias">${o.idade>=IR_TRANS_FAIXA_MAX?IR_TRANS_FAIXA_MAX+'d+':irFmtInt(o.idade)+'d'}</span>
+          <span class="rp-ofensor-dias">${o.idade>=IR_TRANS_FAIXA_M?IR_TRANS_FAIXA_M+'d+':irFmtInt(o.idade)+'d'}</span>
         </div>
         <span class="rp-ofensor-setor">${irEsc(IR_TRANS_SETOR_NOME[o.setor]||o.setor)}</span>
         <span class="rp-ofensor-valor">${irFmtMoney(o.valor)}</span>
@@ -1548,7 +1553,7 @@ function irTransBoletimHtml(classe){
             transitório e afogariam o relatório. Ele continua visível na tela,
             que é onde se resolve o cadastro. */''}
       ${setores.map(g=>irTransPainelSetorReport(g, classe)).join('')}
-      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é acumulativo: sete dias ou mais.<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
+      ${classe==='rp-tela' ? '' : `<p class="rp-footer">Prazo do transitório: ${IR_TRANS_PRAZO_H}h — verde está no prazo, laranja passou. D+${IR_TRANS_FAIXA_MAX} é de 7 a 29 dias e D+M é um mês ou mais (30 dias ou mais).<br>Estoque de ${irEsc(m.importadoEm ? new Date(m.importadoEm).toLocaleString('pt-BR') : '—')} · Controle de Transitórios.</p>`}
     </div>
   </div>`
 }
